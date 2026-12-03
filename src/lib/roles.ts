@@ -18,6 +18,9 @@ export const SCARICO_MATERIALE_ROLES: Role[] = ["admin", "logistica"];
 export const SPEDIZIONI_ROLES: Role[] = ["admin", "spedizioni"];
 export const RILEVAMENTO_ORE_ROLES: Role[] = ["admin", "responsabile_produzione"];
 export const FERRAMENTA_ROLES: Role[] = ["admin", "magazziniere", "produzione"];
+// Sola lettura del Kit Ferramenta di un ODP (tab nella Scheda di produzione e PDF distinta):
+// operatore vede ma non modifica — le scritture restano su FERRAMENTA_ROLES.
+export const KIT_ODP_VIEW_ROLES: Role[] = [...FERRAMENTA_ROLES, "operatore"];
 // Kit Commessa: chi può creare/importare/confermare (Ufficio Tecnico incluso) — la spunta con
 // scarico reale della giacenza resta esclusiva di FERRAMENTA_ROLES, mai di ufficio_tecnico.
 // Assegnare questo ruolo a una persona richiede modificare USERS_JSON sulla VPS (nessuna UI admin).

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { updateSchedaKitFerramenta, getSchedaById } from "@/lib/schedeRepository";
 import { deleteDistintaKitByOdp, getDistintaKitConStato } from "@/lib/kitFerramentaRepository";
-import { getSessionFromRequest, FERRAMENTA_ROLES } from "@/lib/auth";
+import { getSessionFromRequest, FERRAMENTA_ROLES, KIT_ODP_VIEW_ROLES } from "@/lib/auth";
 import { logOperation } from "@/lib/audit";
 import { sendNotifica } from "@/lib/notify";
 
@@ -10,7 +10,7 @@ import { sendNotifica } from "@/lib/notify";
 // la pagina admin/ferramenta/kit/[schedaId] invece legge le righe direttamente server-side.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ schedaId: string }> }) {
   const session = await getSessionFromRequest(req);
-  if (!session || !FERRAMENTA_ROLES.includes(session.role)) {
+  if (!session || !KIT_ODP_VIEW_ROLES.includes(session.role)) {
     return NextResponse.json({ error: "Permesso negato" }, { status: 403 });
   }
   const { schedaId } = await params;

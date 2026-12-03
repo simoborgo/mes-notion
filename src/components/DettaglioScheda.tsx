@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Scheda, CommessaScadenza } from "@/lib/types";
-import { FERRAMENTA_ROLES, type Role } from "@/lib/roles";
+import { FERRAMENTA_ROLES, KIT_ODP_VIEW_ROLES, type Role } from "@/lib/roles";
 import BadgeStato from "./BadgeStato";
 import GalleriaAllegatiScheda from "./GalleriaAllegatiScheda";
 import PdfAnnotatoreModal, { type AnnotazioneData } from "./PdfAnnotatoreModal";
@@ -333,6 +333,7 @@ export default function DettaglioScheda({ scheda: s, figlie = [], onClose, onRil
   const [activeTab, setActiveTab] = useState<"info" | "fornitore" | "kit" | "aps" | "verniciatura">(tabIniziale ?? "info");
   const [showNoteStato, setShowNoteStato] = useState(false);
   const canFerramenta = !!userRole && FERRAMENTA_ROLES.includes(userRole);
+  const canVediKit = !!userRole && KIT_ODP_VIEW_ROLES.includes(userRole);
   const canAps = userRole === "admin";
 
   // Sottoschede e Rilavorazioni sono record a sé: senza questo la loro scheda dettaglio è
@@ -382,7 +383,7 @@ export default function DettaglioScheda({ scheda: s, figlie = [], onClose, onRil
         </svg>
       ),
     },
-    ...(canFerramenta ? [{
+    ...(canVediKit ? [{
       key: "kit" as const, label: "Kit Ferramenta",
       icon: (
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -713,7 +714,7 @@ export default function DettaglioScheda({ scheda: s, figlie = [], onClose, onRil
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="px-6 py-5 space-y-5 min-w-0">
 
-          {activeTab === "kit" && canFerramenta && <KitFerramentaTab scheda={s} />}
+          {activeTab === "kit" && canVediKit && <KitFerramentaTab scheda={s} soloLettura={!canFerramenta} />}
 
           {activeTab === "aps" && s.tipologia === "Scheda" && canAps && <SchedaFasiApsTab scheda={s} />}
 

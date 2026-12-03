@@ -5,11 +5,12 @@ import type { ArticoloFerramenta, DistintaKitRiga, Scheda } from "@/lib/types";
 import ArticoloAutocomplete from "./ArticoloAutocomplete";
 
 export default function GestioneKitOdp({
-  scheda, righeIniziali, articoliAPezzo,
+  scheda, righeIniziali, articoliAPezzo, soloLettura = false,
 }: {
   scheda: Scheda;
   righeIniziali: DistintaKitRiga[];
   articoliAPezzo: ArticoloFerramenta[];
+  soloLettura?: boolean;
 }) {
   const [righe, setRighe] = useState(righeIniziali);
   const [modalitaLibera, setModalitaLibera] = useState(false);
@@ -83,6 +84,10 @@ export default function GestioneKitOdp({
       <div className="rounded-xl border p-4 space-y-3" style={{ borderColor: "#e5e4e0", background: "white" }}>
         <h3 className="text-sm font-semibold" style={{ color: "var(--color-black)" }}>Distinta articoli</h3>
 
+        {soloLettura && righe.length === 0 && (
+          <p className="text-sm" style={{ color: "var(--color-grey-mid)" }}>Nessun articolo in distinta.</p>
+        )}
+
         {righe.length > 0 && (
           <div className="space-y-3">
             {[
@@ -107,7 +112,9 @@ export default function GestioneKitOdp({
                       )}
                     </div>
                     <span className="text-sm font-semibold tabular-nums">{r.quantita}</span>
-                    <button onClick={() => rimuoviRiga(r.id)} className="text-gray-400 hover:text-gray-600 text-base leading-none px-1">×</button>
+                    {!soloLettura && (
+                      <button onClick={() => rimuoviRiga(r.id)} className="text-gray-400 hover:text-gray-600 text-base leading-none px-1">×</button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -115,50 +122,54 @@ export default function GestioneKitOdp({
           </div>
         )}
 
-        <div className="flex gap-3 text-xs">
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="radio" checked={!modalitaLibera} onChange={() => setModalitaLibera(false)} className="accent-orange-500" />
-            Articolo da anagrafica
-          </label>
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="radio" checked={modalitaLibera} onChange={() => setModalitaLibera(true)} className="accent-orange-500" />
-            Testo libero
-          </label>
-        </div>
+        {!soloLettura && (
+          <>
+            <div className="flex gap-3 text-xs">
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" checked={!modalitaLibera} onChange={() => setModalitaLibera(false)} className="accent-orange-500" />
+                Articolo da anagrafica
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" checked={modalitaLibera} onChange={() => setModalitaLibera(true)} className="accent-orange-500" />
+                Testo libero
+              </label>
+            </div>
 
-        <div className="flex gap-2 items-end flex-wrap">
-          <div className="flex-1 min-w-[200px]">
-            {modalitaLibera ? (
+            <div className="flex gap-2 items-end flex-wrap">
+              <div className="flex-1 min-w-[200px]">
+                {modalitaLibera ? (
+                  <input
+                    type="text"
+                    className="w-full rounded-lg border px-3 text-sm"
+                    style={{ height: 48, borderColor: "#d1d5db" }}
+                    placeholder="Descrizione libera (es. viti M6x40)…"
+                    value={descrizioneLibera}
+                    onChange={(e) => setDescrizioneLibera(e.target.value)}
+                  />
+                ) : (
+                  <ArticoloAutocomplete articoli={articoliAPezzo} value={articoloId} onChange={setArticoloId} placeholder="Cerca articolo A Pezzo…" />
+                )}
+              </div>
               <input
-                type="text"
-                className="w-full rounded-lg border px-3 text-sm"
-                style={{ height: 48, borderColor: "#d1d5db" }}
-                placeholder="Descrizione libera (es. viti M6x40)…"
-                value={descrizioneLibera}
-                onChange={(e) => setDescrizioneLibera(e.target.value)}
+                type="number" min="0" step="any"
+                className="rounded-lg border px-3 text-sm"
+                style={{ width: 90, height: 48, borderColor: "#d1d5db" }}
+                placeholder="Q.tà"
+                value={quantita}
+                onChange={(e) => setQuantita(e.target.value)}
               />
-            ) : (
-              <ArticoloAutocomplete articoli={articoliAPezzo} value={articoloId} onChange={setArticoloId} placeholder="Cerca articolo A Pezzo…" />
-            )}
-          </div>
-          <input
-            type="number" min="0" step="any"
-            className="rounded-lg border px-3 text-sm"
-            style={{ width: 90, height: 48, borderColor: "#d1d5db" }}
-            placeholder="Q.tà"
-            value={quantita}
-            onChange={(e) => setQuantita(e.target.value)}
-          />
-          <button
-            onClick={aggiungiRiga}
-            disabled={aggiungendo}
-            className="px-4 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-            style={{ height: 48, background: "var(--color-primary)" }}
-          >
-            {aggiungendo ? "…" : "+ Aggiungi"}
-          </button>
-        </div>
-        {errore && <p className="text-xs font-medium" style={{ color: "#991B1B" }}>{errore}</p>}
+              <button
+                onClick={aggiungiRiga}
+                disabled={aggiungendo}
+                className="px-4 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
+                style={{ height: 48, background: "var(--color-primary)" }}
+              >
+                {aggiungendo ? "…" : "+ Aggiungi"}
+              </button>
+            </div>
+            {errore && <p className="text-xs font-medium" style={{ color: "#991B1B" }}>{errore}</p>}
+          </>
+        )}
 
         <a
           href={`/api/ferramenta/kit/${scheda.id}/pdf`}
@@ -183,6 +194,8 @@ export default function GestioneKitOdp({
             <p className="text-xs mt-0.5" style={{ color: "#166534" }}>Il magazziniere è stato notificato</p>
           </div>
         </div>
+      ) : soloLettura ? (
+        <p className="text-sm" style={{ color: "var(--color-grey-mid)" }}>Kit non ancora confermato.</p>
       ) : (
         <div className="rounded-xl border-2 p-4 space-y-3" style={{ borderColor: "#e5e4e0", background: "white" }}>
           {confermaErrore && (

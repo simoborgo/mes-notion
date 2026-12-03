@@ -4,7 +4,7 @@ import { PDFDocument } from "pdf-lib";
 import { getSchedaById, getPrimoPdfAllegatoDriveFileId } from "@/lib/schedeRepository";
 import { getDistintaKitByOdp } from "@/lib/kitFerramentaRepository";
 import { downloadDriveFile } from "@/lib/googleDriveSchede";
-import { getSessionFromRequest, FERRAMENTA_ROLES } from "@/lib/auth";
+import { getSessionFromRequest, KIT_ODP_VIEW_ROLES } from "@/lib/auth";
 
 function esc(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -13,7 +13,7 @@ function esc(s: string) {
 export async function GET(req: NextRequest, { params }: { params: Promise<{ schedaId: string }> }) {
   try {
     const session = await getSessionFromRequest(req);
-    if (!session || !FERRAMENTA_ROLES.includes(session.role)) {
+    if (!session || !KIT_ODP_VIEW_ROLES.includes(session.role)) {
       return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
     }
 
