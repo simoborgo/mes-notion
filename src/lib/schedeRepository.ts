@@ -225,6 +225,7 @@ export async function getOdpAttivi(): Promise<OdpAttivo[]> {
       codiceArticolo: s.codiceArticolo || undefined,
       commessaNr: s.commessaNr || undefined,
       copertina: s.copertina,
+      pdfAllegato: s.pdfAllegato.map(({ name, url }) => ({ name, url })),
       isSpeciale: false,
       completato: s.statoProduzione === "Completato",
       esterno: s.statoProduzione === "In lavorazione Esterna" || s.produzioneEsterna,

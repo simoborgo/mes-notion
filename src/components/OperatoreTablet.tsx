@@ -32,6 +32,10 @@ interface SegmentoAperto {
 
 export const STORAGE_KEY = "mes_operatore_tablet";
 
+// Bottoni grandi abbastanza per il dito, leggibili sia sulla card verde sia su quella rossa.
+const LINK_SCHEDA_CLS = "flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-sm font-bold border text-center";
+const LINK_SCHEDA_STYLE = { borderColor: "#d1d5db", background: "white", color: "var(--color-black)" };
+
 function fmtOra(iso: string): string {
   return new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 }
@@ -436,18 +440,41 @@ function SchermataLavoro({ operatore, onCambiaOperatore }: { operatore: Operator
                     Rifacimento in atto
                   </p>
                 )}
-                <p className="text-xs font-bold uppercase tracking-wide" style={{ color: testo }}>Stai lavorando su</p>
-                {info?.clienteInfo && (
-                  <p className="text-sm font-semibold mt-1 truncate" style={{ color: testo }}>{info.clienteInfo}</p>
+                <div className="flex items-start gap-4">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold uppercase tracking-wide" style={{ color: testo }}>Stai lavorando su</p>
+                    {info?.clienteInfo && (
+                      <p className="text-sm font-semibold mt-1 truncate" style={{ color: testo }}>{info.clienteInfo}</p>
+                    )}
+                    <p className="text-xl font-bold mt-0.5 break-words" style={{ color: aperto.rif ? testo : "#14532D" }}>
+                      {aperto.odp}
+                      {info?.numeroScheda ? ` - ${info.numeroScheda}` : ""}
+                      {info?.codiceArticolo ? ` (${info.codiceArticolo})` : ""}
+                    </p>
+                    <p className="text-sm mt-1" style={{ color: testo }}>
+                      Dalle {fmtOra(aperto.iniziatoAlle)}
+                    </p>
+                  </div>
+                  {info?.copertina && (
+                    <a href={info.copertina} target="_blank" rel="noreferrer" className="flex-shrink-0" title="Apri a dimensione intera">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={info.copertina} alt="Copertina scheda" className="w-40 h-32 rounded-lg border object-contain bg-white" style={{ borderColor: "#e5e4e0" }} />
+                    </a>
+                  )}
+                </div>
+                {/* Si aprono in un'altra scheda del browser: la schermata ore resta com'è. */}
+                {info?.id && (
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    <a href={`/schede/${info.id}`} target="_blank" rel="noreferrer" className={LINK_SCHEDA_CLS} style={LINK_SCHEDA_STYLE}>
+                      Scheda di produzione
+                    </a>
+                    {info.pdfAllegato?.map((pdf, i, tutti) => (
+                      <a key={pdf.url} href={pdf.url} target="_blank" rel="noreferrer" title={pdf.name} className={LINK_SCHEDA_CLS} style={LINK_SCHEDA_STYLE}>
+                        {tutti.length > 1 ? `PDF Allegato ${i + 1}` : "PDF Allegato"}
+                      </a>
+                    ))}
+                  </div>
                 )}
-                <p className="text-xl font-bold mt-0.5 truncate" style={{ color: aperto.rif ? testo : "#14532D" }}>
-                  {aperto.odp}
-                  {info?.numeroScheda ? ` - ${info.numeroScheda}` : ""}
-                  {info?.codiceArticolo ? ` (${info.codiceArticolo})` : ""}
-                </p>
-                <p className="text-sm mt-1" style={{ color: testo }}>
-                  Dalle {fmtOra(aperto.iniziatoAlle)}
-                </p>
                 <button
                   type="button"
                   onClick={() => handleCambiaRifacimento(!aperto.rif)}

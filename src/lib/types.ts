@@ -290,6 +290,7 @@ export interface OdpAttivo {
   codiceArticolo?: string;
   commessaNr?: string;
   copertina?: string | null;
+  pdfAllegato?: { name: string; url: string }[];
   isSpeciale: boolean;
   completato?: boolean;
   esterno?: boolean;
