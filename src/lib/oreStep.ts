@@ -46,6 +46,12 @@ export function ripartisciGiornata(voci: { odp: string; ore: number; ultimoAlle:
   return new Map(righe.map(r => [r.odp, r.quarti * STEP_ORE]));
 }
 
+// Quota di rifacimento delle ore di un ODP già ripartite: le ore esatte di rifacimento arrotondate
+// al quarto, mai oltre il totale della riga (il totale dell'ODP non cambia).
+export function quotaRifacimento(oreRiga: number, oreRifEsatte: number): number {
+  return Math.min(oreRiga, arrotondaQuarto(oreRifEsatte));
+}
+
 // "1.25" → "1h 15min", "0.5" → "30min", "2" → "2h"
 export function fmtOreMinuti(ore: number): string {
   const tot = Math.round(ore * 60);

@@ -40,11 +40,11 @@ export async function GET(req: NextRequest) {
       }
       const bucket = perArticolo.get(key)!;
       bucket.ore += v.ore;
-      if (v.rif) bucket.oreRifacimento += v.ore;
+      bucket.oreRifacimento += v.oreRif;
     }
 
     const oreTotali = voci.reduce((s, v) => s + v.ore, 0);
-    const oreRifacimento = voci.filter(v => v.rif).reduce((s, v) => s + v.ore, 0);
+    const oreRifacimento = voci.reduce((s, v) => s + v.oreRif, 0);
 
     return NextResponse.json({
       totali: {

@@ -82,8 +82,8 @@ export async function registraChiusuraOdp(odp: string, codiceArticolo: string | 
     await client.query("BEGIN");
 
     const { rows: oreRepartoRows } = await client.query(
-      `SELECT reparto, SUM(ore) AS ore FROM ore_registrate
-       WHERE odp = $1 AND rif = false AND reparto = ANY($2::text[])
+      `SELECT reparto, SUM(ore - ore_rif_eff) AS ore FROM ore_registrate
+       WHERE odp = $1 AND ore > ore_rif_eff AND reparto = ANY($2::text[])
        GROUP BY reparto`,
       [odp, REPARTI_PRODUZIONE]
     );

@@ -103,7 +103,7 @@ export async function GET(req: NextRequest) {
         const odpHtml = p.registrazioni.length === 0
           ? `<span class="odp-vuoto">—</span>`
           : `<div class="odp-list">${p.registrazioni.map(r =>
-              `<span class="odp-chip">${esc(r.odp)}${r.rif ? " <em>rif.</em>" : ""} · ${r.ore}h</span>`
+              `<span class="odp-chip">${esc(r.odp)}${r.rif ? ` <em>rif.${r.oreRif < r.ore ? ` ${r.oreRif}h` : ""}</em>` : ""} · ${r.ore}h</span>`
             ).join("")}</div>`;
         return `
           <tr>

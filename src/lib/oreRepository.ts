@@ -26,7 +26,8 @@ export interface OreRegistrata {
   odp: string;
   categoria: OreCategoria;
   ore: number;
-  rif: boolean;
+  rif: boolean; // la riga contiene ore di rifacimento
+  oreRif: number; // quante delle `ore` sono di rifacimento
   causale: OreCausale | null;
   note: string | null;
   costoRif: number | null;
@@ -48,6 +49,7 @@ function mapRow(r: any): OreRegistrata {
     categoria: r.categoria,
     ore: Number(r.ore),
     rif: r.rif,
+    oreRif: Number(r.ore_rif_eff),
     causale: r.causale,
     note: r.note,
     costoRif: r.costo_rif != null ? Number(r.costo_rif) : null,
@@ -98,7 +100,7 @@ export async function upsertRegistrazione(entry: {
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
      ON CONFLICT (data, matricola, odp) DO UPDATE SET
        cognome = EXCLUDED.cognome, nome = EXCLUDED.nome, azienda = EXCLUDED.azienda, reparto = EXCLUDED.reparto,
-       categoria = EXCLUDED.categoria, ore = EXCLUDED.ore, rif = EXCLUDED.rif, causale = EXCLUDED.causale,
+       categoria = EXCLUDED.categoria, ore = EXCLUDED.ore, rif = EXCLUDED.rif, ore_rif = NULL, causale = EXCLUDED.causale,
        note = EXCLUDED.note, costo_rif = EXCLUDED.costo_rif
      RETURNING *`,
     [entry.data, entry.matricola, entry.cognome, entry.nome, entry.azienda, entry.reparto,
@@ -123,22 +125,23 @@ export async function impostaOreRegistrateTablet(
     reparto: string | null;
     odp: string;
     ore: number;
-    rif: boolean;
+    oreRif: number;
   },
   executor: Pool | PoolClient = pool
 ): Promise<OreRegistrata> {
   const categoria = categoriaFromOdp(entry.odp);
+  const rif = entry.oreRif > 0;
   const { rows } = await executor.query(
-    `INSERT INTO ore_registrate (data, matricola, cognome, nome, azienda, reparto, odp, categoria, ore, rif, causale, note, costo_rif)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULL,NULL,$11)
+    `INSERT INTO ore_registrate (data, matricola, cognome, nome, azienda, reparto, odp, categoria, ore, rif, causale, note, costo_rif, ore_rif)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULL,NULL,$11,$12)
      ON CONFLICT (data, matricola, odp) DO UPDATE SET
        cognome = EXCLUDED.cognome, nome = EXCLUDED.nome, azienda = EXCLUDED.azienda, reparto = EXCLUDED.reparto,
-       categoria = EXCLUDED.categoria, ore = EXCLUDED.ore, rif = EXCLUDED.rif,
+       categoria = EXCLUDED.categoria, ore = EXCLUDED.ore, rif = EXCLUDED.rif, ore_rif = EXCLUDED.ore_rif,
        causale = CASE WHEN EXCLUDED.rif THEN ore_registrate.causale ELSE NULL END,
        costo_rif = EXCLUDED.costo_rif
      RETURNING *`,
     [entry.data, entry.matricola, entry.cognome, entry.nome, entry.azienda, entry.reparto,
-     entry.odp, categoria, entry.ore, entry.rif, entry.rif ? Math.round(entry.ore * COSTO_ORARIO * 100) / 100 : null]
+     entry.odp, categoria, entry.ore, rif, rif ? Math.round(entry.oreRif * COSTO_ORARIO * 100) / 100 : null, entry.oreRif]
   );
   return mapRow(rows[0]);
 }
@@ -493,10 +496,10 @@ export async function getKpiTotali(da: string, a: string): Promise<KpiTotali> {
   const { rows } = await pool.query(
     `SELECT
        COALESCE(SUM(ore),0) AS ore_totali,
-       COALESCE(SUM(ore) FILTER (WHERE NOT rif),0) AS ore_valore,
-       COALESCE(SUM(ore) FILTER (WHERE rif),0) AS ore_rifacimento,
+       COALESCE(SUM(ore - ore_rif_eff),0) AS ore_valore,
+       COALESCE(SUM(ore_rif_eff),0) AS ore_rifacimento,
        COALESCE(SUM(ore) * $3,0) AS costo_totale,
-       COALESCE(SUM(ore) FILTER (WHERE rif) * $3,0) AS costo_rifacimento
+       COALESCE(SUM(ore_rif_eff) * $3,0) AS costo_rifacimento
      FROM ore_registrate WHERE data BETWEEN $1 AND $2`,
     [da, a, COSTO_ORARIO]
   );
@@ -525,7 +528,7 @@ export async function getKpiPerOdp(da: string, a: string): Promise<KpiPerOdp[]> 
   const { rows } = await pool.query(
     `SELECT odp,
        SUM(ore) AS ore_totali,
-       SUM(ore) FILTER (WHERE rif) AS ore_rifacimento,
+       SUM(ore_rif_eff) AS ore_rifacimento,
        SUM(ore) * $3 AS costo
      FROM ore_registrate WHERE data BETWEEN $1 AND $2 AND categoria = 'COMMESSA'
      GROUP BY odp ORDER BY ore_totali DESC`,
@@ -571,7 +574,7 @@ export interface KpiPerCausale {
 
 export async function getKpiPerCausale(da: string, a: string): Promise<KpiPerCausale[]> {
   const { rows } = await pool.query(
-    `SELECT COALESCE(causale,'Non classificato') AS causale, SUM(ore) AS ore, SUM(ore) * $3 AS costo
+    `SELECT COALESCE(causale,'Non classificato') AS causale, SUM(ore_rif_eff) AS ore, SUM(ore_rif_eff) * $3 AS costo
      FROM ore_registrate WHERE data BETWEEN $1 AND $2 AND rif = true
      GROUP BY causale ORDER BY ore DESC`,
     [da, a, COSTO_ORARIO]
@@ -595,7 +598,7 @@ export interface KpiPerReparto {
 export async function getKpiPerReparto(da: string, a: string): Promise<KpiPerReparto[]> {
   const { rows } = await pool.query(
     `SELECT COALESCE(reparto,'Non specificato') AS reparto,
-       SUM(ore) AS ore_totali, SUM(ore) FILTER (WHERE rif) AS ore_rifacimento
+       SUM(ore) AS ore_totali, SUM(ore_rif_eff) AS ore_rifacimento
      FROM ore_registrate WHERE data BETWEEN $1 AND $2
      GROUP BY reparto ORDER BY reparto`,
     [da, a]
@@ -610,7 +613,7 @@ export async function getKpiPerReparto(da: string, a: string): Promise<KpiPerRep
 
 export async function getTop5OdpRifacimento(da: string, a: string): Promise<{ odp: string; oreRifacimento: number }[]> {
   const { rows } = await pool.query(
-    `SELECT odp, SUM(ore) AS ore_rifacimento FROM ore_registrate
+    `SELECT odp, SUM(ore_rif_eff) AS ore_rifacimento FROM ore_registrate
      WHERE data BETWEEN $1 AND $2 AND rif = true
      GROUP BY odp ORDER BY ore_rifacimento DESC LIMIT 5`,
     [da, a]

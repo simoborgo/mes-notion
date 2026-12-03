@@ -4,7 +4,7 @@ import { impostaOreRegistrateTablet, eliminaOreRegistrateTablet } from "./oreRep
 import { aggiornaStandardRepartoPerOdp } from "./standardRepartoRepository";
 import { getOrariTurno } from "./parametriGeneraliRepository";
 import { oreNetteSottraendoPausa } from "./oraLocale";
-import { ripartisciGiornata } from "./oreStep";
+import { ripartisciGiornata, quotaRifacimento } from "./oreStep";
 import { logOperation } from "./audit";
 
 // Oltre questa soglia un segmento aperto è quasi certamente stato dimenticato (tablet spento,
@@ -233,10 +233,11 @@ async function ricalcolaGiornataTablet(client: PoolClient, op: DatiOperatore, da
   // Somma la colonna `ore` già scritta su ogni segmento chiuso (netta pausa, capped all'anomalia
   // — vedi chiudiSegmentoInterno) invece di ricalcolare dai timestamp grezzi: la sottrazione
   // della pausa richiede la conversione fuso orario di oreNetteSottraendoPausa, non riproducibile
-  // in SQL puro senza duplicare quella logica. rif: quello dell'ultimo segmento sull'ODP.
+  // in SQL puro senza duplicare quella logica. ore_rif: somma dei soli segmenti di rifacimento,
+  // così sullo stesso ODP lavoro normale e rifacimento non si sovrascrivono a vicenda.
   const { rows: perOdp } = await client.query(
     `SELECT odp, SUM(ore) AS ore, MAX(chiuso_alle) AS ultimo_alle,
-            (array_agg(rif ORDER BY chiuso_alle DESC))[1] AS rif
+            COALESCE(SUM(ore) FILTER (WHERE rif), 0) AS ore_rif
      FROM ore_segmenti_odp
      WHERE matricola = $1 AND data = $2 AND chiuso_alle IS NOT NULL
      GROUP BY odp`,
@@ -247,19 +248,21 @@ async function ricalcolaGiornataTablet(client: PoolClient, op: DatiOperatore, da
     perOdp.map((r: any) => ({ odp: r.odp, ore: Number(r.ore), ultimoAlle: new Date(r.ultimo_alle).getTime() }))
   );
   const { rows: attuali } = await client.query(
-    `SELECT odp, ore FROM ore_registrate WHERE matricola = $1 AND data = $2 AND odp = ANY($3)`,
+    `SELECT odp, ore, ore_rif_eff FROM ore_registrate WHERE matricola = $1 AND data = $2 AND odp = ANY($3)`,
     [op.matricola, dataSegmento, [...ripartite.keys()]]
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const orePrima = new Map<string, number>(attuali.map((r: any) => [r.odp, Number(r.ore)]));
+  const orePrima = new Map(attuali.map((r: any) => [r.odp as string, { ore: Number(r.ore), oreRif: Number(r.ore_rif_eff) }]));
 
   const odpModificati: string[] = [];
   let anomalia: AnomaliaRegistrazione | null = null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const r of perOdp as any[]) {
     const atteso = ripartite.get(r.odp) ?? 0;
-    const prima = orePrima.get(r.odp) ?? 0;
-    if (Math.abs(prima - atteso) < 0.001) continue;
+    const prima = orePrima.get(r.odp) ?? { ore: 0, oreRif: 0 };
+    const oreRif = quotaRifacimento(atteso, Number(r.ore_rif));
+    // Anche a totale invariato la quota di rifacimento può essere cambiata.
+    if (Math.abs(prima.ore - atteso) < 0.001 && Math.abs(prima.oreRif - oreRif) < 0.001) continue;
     odpModificati.push(r.odp);
     if (atteso === 0) {
       await eliminaOreRegistrateTablet(dataSegmento, op.matricola, r.odp, client);
@@ -274,7 +277,7 @@ async function ricalcolaGiornataTablet(client: PoolClient, op: DatiOperatore, da
       reparto: op.reparto,
       odp: r.odp,
       ore: atteso,
-      rif: r.rif,
+      oreRif,
     }, client);
     // Verifica: la riga appena scritta deve avere `ore` = atteso (alert nato dall'indagine
     // 2026-08-31 su scritture perse) — con la colonna a 2 decimali deve tornare sempre esatta.

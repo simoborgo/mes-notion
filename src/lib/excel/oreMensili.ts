@@ -19,6 +19,7 @@ const COLONNE: { header: string; width: number }[] = [
   { header: "Reparto", width: 18 },
   { header: "Categoria", width: 20 },
   { header: "Rifacimento", width: 12 },
+  { header: "Ore rifacimento", width: 16 },
 ];
 
 function dataExcel(d: string): Date {
@@ -39,7 +40,7 @@ export async function buildOreMensiliWorkbook(righe: RigaOreMensili[], da: strin
     cell.font = { bold: true, size: 10, color: { argb: GRIGIO_TESTO } };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRIGIO_SFONDO } };
     cell.border = { bottom: { style: "medium", color: { argb: ARANCIO } } };
-    cell.alignment = { vertical: "middle", horizontal: c.header === "Ore" ? "right" : "left" };
+    cell.alignment = { vertical: "middle", horizontal: c.header.startsWith("Ore") ? "right" : "left" };
   });
   header.height = 22;
 
@@ -49,13 +50,15 @@ export async function buildOreMensiliWorkbook(righe: RigaOreMensili[], da: strin
       r.commessa, r.odp, r.codiceArticolo, r.operatore, dataExcel(r.data), r.ore, r.tipo, r.azienda, r.reparto,
       CATEGORIA_ODP_LABEL[r.categoria as keyof typeof CATEGORIA_ODP_LABEL] ?? r.categoria,
       r.rifacimento ? "Sì" : "",
+      r.rifacimento ? r.oreRifacimento : null,
     ];
     row.getCell(5).numFmt = "dd/mm/yyyy";
     row.getCell(6).numFmt = "0.00";
+    row.getCell(12).numFmt = "0.00";
     row.eachCell({ includeEmpty: true }, (cell, col) => {
       cell.border = { bottom: { style: "thin", color: { argb: GRIGIO_BORDO } } };
       cell.font = { size: 10 };
-      cell.alignment = { vertical: "middle", horizontal: col === 6 ? "right" : "left" };
+      cell.alignment = { vertical: "middle", horizontal: col === 6 || col === 12 ? "right" : "left" };
     });
   });
 

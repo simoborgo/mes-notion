@@ -93,7 +93,7 @@ export async function getKpiProduzione(dal: string | null): Promise<KpiProduzion
               COALESCE((SELECT sum(o.ore) FROM ore_registrate o WHERE ${ORE_ODP}), 0) AS ore,
               (SELECT count(DISTINCT o.matricola) FROM ore_registrate o WHERE ${ORE_ODP}) AS persone,
               (SELECT min(o.data) FROM ore_registrate o WHERE o.odp = g.odp) AS prima_ora,
-              COALESCE((SELECT sum(o.ore) FROM ore_registrate o WHERE o.rif AND ${ORE_ODP}), 0) AS ore_rif,
+              COALESCE((SELECT sum(o.ore_rif_eff) FROM ore_registrate o WHERE ${ORE_ODP}), 0) AS ore_rif,
               (SELECT count(*) FROM schede r JOIN schede p ON p.id = r.parent_id
                 WHERE r.tipologia = 'Rilavorazione' AND r.archiviata = false AND p.tipologia = 'Scheda' AND p.odp = g.odp) AS n_rilavorazioni
        FROM (
@@ -139,7 +139,7 @@ export async function getKpiProduzione(dal: string | null): Promise<KpiProduzion
        GROUP BY s.odp, f.reparto_id`,
     ),
     // Consuntivo per ODP e reparto, senza rifacimenti (come lo storico standard).
-    pool.query(`SELECT odp, reparto, sum(ore) AS ore FROM ore_registrate WHERE rif = false GROUP BY odp, reparto`),
+    pool.query(`SELECT odp, reparto, sum(ore - ore_rif_eff) AS ore FROM ore_registrate WHERE ore > ore_rif_eff GROUP BY odp, reparto`),
     pool.query(
       `SELECT reparto, odp, sum(ore) AS ore FROM ore_registrate
        WHERE categoria = 'COMMESSA' AND COALESCE(reparto, '') <> '' AND ($1::date IS NULL OR data >= $1::date)

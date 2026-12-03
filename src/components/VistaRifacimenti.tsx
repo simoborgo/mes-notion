@@ -13,6 +13,7 @@ interface Voce {
   reparto: string;
   odp: string;
   ore: number;
+  oreRif: number;
   note: string | null;
   clienteInfo: string | null;
   numeroScheda: string | null;
@@ -94,7 +95,7 @@ export default function VistaRifacimenti() {
             <div key={v.id} className="rounded-xl border p-4 space-y-2" style={{ borderColor: "#e5e4e0" }}>
               <div>
                 <span className="font-semibold" style={{ color: "var(--color-black)" }}>{v.cognome} {v.nome}</span>
-                <span className="text-sm ml-2" style={{ color: "var(--color-grey-mid)" }}>{v.reparto} · {fmt(v.data)} · {v.ore}h</span>
+                <span className="text-sm ml-2" style={{ color: "var(--color-grey-mid)" }}>{v.reparto} · {fmt(v.data)} · {v.oreRif}h di rifacimento{v.oreRif < v.ore ? ` su ${v.ore}h` : ""}</span>
               </div>
               <div>
                 <span className="font-semibold" style={{ color: "var(--color-black)" }}>

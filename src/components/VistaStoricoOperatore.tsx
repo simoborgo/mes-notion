@@ -11,6 +11,7 @@ interface Voce {
   categoria: string;
   ore: number;
   rif: boolean;
+  oreRif: number;
   causale: string | null;
   codiceArticolo: string | null;
 }
@@ -149,7 +150,7 @@ export default function VistaStoricoOperatore() {
                         {v.categoria !== "COMMESSA" ? (CATEGORIA_ODP_LABEL[v.categoria] ?? v.categoria) : nonClassificato ? "NON CLASSIFICATO" : v.codiceArticolo}
                       </td>
                       <td className="px-4 py-2 tabular-nums">{v.ore}h</td>
-                      <td className="px-4 py-2">{v.rif ? `RIF${v.causale ? ` (${v.causale})` : ""}` : "—"}</td>
+                      <td className="px-4 py-2">{v.rif ? `RIF ${v.oreRif}h${v.causale ? ` (${v.causale})` : ""}` : "—"}</td>
                     </tr>
                   );
                 })}

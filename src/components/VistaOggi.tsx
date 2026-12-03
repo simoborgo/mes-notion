@@ -18,6 +18,7 @@ interface RegistrazioneRow {
   categoria: string;
   ore: number;
   rif: boolean;
+  oreRif: number;
   causale: Causale | null;
   note: string | null;
   reparto: string;
@@ -935,7 +936,7 @@ function RegistrazioneChip({
       <span>{r.ore}h</span>
       {r.rif && (
         <span className="font-bold" style={{ color: "#991B1B" }}>
-          RIFACIMENTO{r.causale ? ` (${r.causale})` : " — da classificare"}
+          RIFACIMENTO{r.oreRif < r.ore ? ` ${r.oreRif}h` : ""}{r.causale ? ` (${r.causale})` : " — da classificare"}
         </span>
       )}
       {editando ? (

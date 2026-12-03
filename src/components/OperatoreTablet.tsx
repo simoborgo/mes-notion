@@ -328,10 +328,10 @@ function SchermataLavoro({ operatore, onCambiaOperatore }: { operatore: Operator
     }
   }
 
-  // Scorciatoia dalla card "Stai lavorando su": chiude il segmento corrente e ne apre uno nuovo
-  // sullo stesso ODP con rif=true, senza dover ripassare dal selettore per ricercare l'ODP già
+  // Scorciatoia dalla card "Stai lavorando su" (inizio e fine rifacimento): chiude il segmento
+  // corrente e ne apre uno nuovo sullo stesso ODP con il nuovo valore di rif, senza dover ripassare dal selettore per ricercare l'ODP già
   // in corso — è la stessa apriSegmento() usata dal cambio ODP, solo con l'ODP invariato.
-  async function handleSegnalaRifacimento() {
+  async function handleCambiaRifacimento(nuovoRif: boolean) {
     if (!aperto) return;
     setSalvando(true);
     setErrore("");
@@ -339,7 +339,7 @@ function SchermataLavoro({ operatore, onCambiaOperatore }: { operatore: Operator
       const res = await fetch("/api/ore/operatore/segmento", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders },
-        body: JSON.stringify({ odp: aperto.odp, rif: true }),
+        body: JSON.stringify({ odp: aperto.odp, rif: nuovoRif }),
       });
       if (res.status === 401) { onCambiaOperatore(); return; }
       if (res.status === 403) { window.location.href = "/login"; return; } // sessione di login scaduta
@@ -424,31 +424,39 @@ function SchermataLavoro({ operatore, onCambiaOperatore }: { operatore: Operator
         <>
           {aperto && (() => {
             const info = odpList.find(o => o.odp === aperto.odp);
+            // Durante il rifacimento tutta la card diventa rossa, così si vede anche da lontano.
+            const testo = aperto.rif ? "#FFFFFF" : "#166534";
             return (
-              <div className="rounded-2xl border-2 p-5" style={{ borderColor: "#86EFAC", background: "#F0FDF4" }}>
-                <p className="text-xs font-bold uppercase tracking-wide" style={{ color: "#166534" }}>Stai lavorando su</p>
-                {info?.clienteInfo && (
-                  <p className="text-sm font-semibold mt-1 truncate" style={{ color: "#166534" }}>{info.clienteInfo}</p>
+              <div
+                className="rounded-2xl border-2 p-5"
+                style={aperto.rif ? { borderColor: "#7F1D1D", background: "#B91C1C" } : { borderColor: "#86EFAC", background: "#F0FDF4" }}
+              >
+                {aperto.rif && (
+                  <p role="status" className="lampeggia mb-3 text-center text-2xl font-bold uppercase tracking-wide text-white">
+                    Rifacimento in atto
+                  </p>
                 )}
-                <p className="text-xl font-bold mt-0.5 truncate" style={{ color: "#14532D" }}>
+                <p className="text-xs font-bold uppercase tracking-wide" style={{ color: testo }}>Stai lavorando su</p>
+                {info?.clienteInfo && (
+                  <p className="text-sm font-semibold mt-1 truncate" style={{ color: testo }}>{info.clienteInfo}</p>
+                )}
+                <p className="text-xl font-bold mt-0.5 truncate" style={{ color: aperto.rif ? testo : "#14532D" }}>
                   {aperto.odp}
                   {info?.numeroScheda ? ` - ${info.numeroScheda}` : ""}
                   {info?.codiceArticolo ? ` (${info.codiceArticolo})` : ""}
                 </p>
-                <p className="text-sm mt-1" style={{ color: "#166534" }}>
-                  Dalle {fmtOra(aperto.iniziatoAlle)}{aperto.rif ? " · Rifacimento" : ""}
+                <p className="text-sm mt-1" style={{ color: testo }}>
+                  Dalle {fmtOra(aperto.iniziatoAlle)}
                 </p>
-                {!aperto.rif && (
-                  <button
-                    type="button"
-                    onClick={handleSegnalaRifacimento}
-                    disabled={salvando}
-                    className="w-full mt-3 py-2.5 rounded-xl text-sm font-bold border disabled:opacity-60"
-                    style={{ borderColor: "#991B1B", color: "#991B1B", background: "white" }}
-                  >
-                    Segnala inizio Rifacimento
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => handleCambiaRifacimento(!aperto.rif)}
+                  disabled={salvando}
+                  className="w-full mt-3 py-2.5 rounded-xl text-sm font-bold border disabled:opacity-60"
+                  style={{ borderColor: aperto.rif ? "white" : "#991B1B", color: "#991B1B", background: "white" }}
+                >
+                  {aperto.rif ? "Segnala fine Rifacimento" : "Segnala inizio Rifacimento"}
+                </button>
               </div>
             );
           })()}

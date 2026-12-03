@@ -11,6 +11,7 @@ interface Voce {
   nome: string;
   ore: number;
   rif: boolean;
+  oreRif: number;
   causale: string | null;
 }
 
@@ -52,7 +53,7 @@ export default function VistaStoricoOdp() {
 
   const voci = risultato?.voci ?? null;
   const totaleOre = voci?.reduce((s, v) => s + v.ore, 0) ?? 0;
-  const totaleRif = voci?.filter(v => v.rif).reduce((s, v) => s + v.ore, 0) ?? 0;
+  const totaleRif = voci?.reduce((s, v) => s + v.oreRif, 0) ?? 0;
   const nonClassificato = !!risultato && risultato.categoria === "COMMESSA" && !risultato.codiceArticolo;
 
   // Raggruppa per operatore
@@ -152,7 +153,7 @@ export default function VistaStoricoOdp() {
                       <td className="px-4 py-2 tabular-nums">{fmt(v.data)}</td>
                       <td className="px-4 py-2">{v.cognome} {v.nome}</td>
                       <td className="px-4 py-2 tabular-nums font-semibold">{v.ore}h</td>
-                      <td className="px-4 py-2">{v.rif ? `RIF${v.causale ? ` (${v.causale})` : ""}` : "—"}</td>
+                      <td className="px-4 py-2">{v.rif ? `RIF ${v.oreRif}h${v.causale ? ` (${v.causale})` : ""}` : "—"}</td>
                     </tr>
                   ))}
                 </tbody>

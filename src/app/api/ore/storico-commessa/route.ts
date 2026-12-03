@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
         }
         const b = perArticolo.get(k)!;
         b.ore += v.ore;
-        if (v.rif) b.oreRifacimento += v.ore;
+        b.oreRifacimento += v.oreRif;
         continue;
       }
       const key = info?.codiceArticolo ?? `__non_classificato__${v.odp}`;
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
       }
       const bucket = perArticolo.get(key)!;
       bucket.ore += v.ore;
-      if (v.rif) bucket.oreRifacimento += v.ore;
+      bucket.oreRifacimento += v.oreRif;
     }
 
     const perOperatore = new Map<string, { matricola: string; cognome: string; nome: string; ore: number }>();
@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
     }
 
     const oreTotali = voci.reduce((s, v) => s + v.ore, 0);
-    const oreRifacimento = voci.filter(v => v.rif).reduce((s, v) => s + v.ore, 0);
+    const oreRifacimento = voci.reduce((s, v) => s + v.oreRif, 0);
 
     return NextResponse.json({
       commessa: { id: commessa.id, numeroCommessa: commessa.numeroCommessa, cliente: commessa.cliente },

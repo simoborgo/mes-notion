@@ -589,8 +589,8 @@ export async function ricalcolaPiano(opzioni: OpzioniRicalcolo = {}): Promise<Ri
       );
       const nomiReparto = [...repartiOre].map((id) => NOME_STORICO_REPARTO_ORE[id] ?? id);
       const { rows: oreRegRows } = inCorsoRows.length === 0 ? { rows: [] as { odp: string; reparto: string; ore: string }[] } : await client.query(
-        `SELECT odp, reparto, SUM(ore) AS ore FROM ore_registrate
-         WHERE rif = false AND reparto = ANY($1) AND odp = ANY($2) GROUP BY odp, reparto`,
+        `SELECT odp, reparto, SUM(ore - ore_rif_eff) AS ore FROM ore_registrate
+         WHERE ore > ore_rif_eff AND reparto = ANY($1) AND odp = ANY($2) GROUP BY odp, reparto`,
         [nomiReparto, [...new Set(inCorsoRows.map((r) => r.odp as string))]]
       );
       const oreRegistrate = new Map<string, number>(oreRegRows.map((r) => [`${r.reparto}|${r.odp}`, Number(r.ore)]));

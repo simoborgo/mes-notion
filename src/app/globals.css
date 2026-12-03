@@ -74,6 +74,14 @@ header a {
   border-bottom: 2px solid #F08F25;
 }
 
+/* Avviso lampeggiante (tablet operatore: rifacimento in atto) */
+@keyframes lampeggia {
+  50% { opacity: 0.15; }
+}
+.lampeggia {
+  animation: lampeggia 1.2s ease-in-out infinite;
+}
+
 /* Stampa: nascondi navbar, filtri, azioni — mostra solo la tabella dedicata */
 @media print {
   header, .no-print {

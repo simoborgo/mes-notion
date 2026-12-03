@@ -14,6 +14,7 @@ export interface RigaOreMensili {
   reparto: string;
   categoria: string;
   rifacimento: boolean;
+  oreRifacimento: number;
 }
 
 // Commessa di una riga ore: via scheda (ODP -> commessa_id); per le attività speciali di commessa
@@ -21,7 +22,7 @@ export interface RigaOreMensili {
 // (Setup, Manutenzione, ...) vanno tutte sulla commessa interna di produzione dell'anno: PROD26, PROD27, ...
 export async function buildOreMensiliReport(da: string, a: string): Promise<RigaOreMensili[]> {
   const { rows } = await pool.query(
-    `SELECT o.data, o.matricola, o.cognome, o.nome, o.azienda, o.reparto, o.odp, o.categoria, o.ore, o.rif,
+    `SELECT o.data, o.matricola, o.cognome, o.nome, o.azienda, o.reparto, o.odp, o.categoria, o.ore, o.rif, o.ore_rif_eff,
             op.tipo AS operatore_tipo, sc.commessa_nr, sc.codice_articolo
      FROM ore_registrate o
      LEFT JOIN operatori op ON op.matricola = o.matricola
@@ -58,6 +59,7 @@ export async function buildOreMensiliReport(da: string, a: string): Promise<Riga
       reparto: r.reparto ?? "",
       categoria: r.categoria,
       rifacimento: !!r.rif,
+      oreRifacimento: Number(r.ore_rif_eff),
     };
   });
 }
