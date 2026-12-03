@@ -25,6 +25,9 @@ export default function FormOperatore({
   const [dataEvento, setDataEvento] = useState(oggi);
   const [salvando, setSalvando] = useState(false);
   const [errore, setErrore] = useState("");
+  // Omonimi restituiti dal server (409) alla creazione: finché sono mostrati, il pulsante
+  // diventa "Crea comunque" e il reinvio porta la conferma esplicita.
+  const [omonimi, setOmonimi] = useState<Operatore[]>([]);
 
   // Campo data visibile solo quando "In forza" viene effettivamente cambiato rispetto al valore
   // iniziale (nuovo operatore attivo, o transizione su uno esistente) — apre/chiude un periodo in
@@ -41,6 +44,7 @@ export default function FormOperatore({
       const payload = {
         cognome: cognome.trim(), nome: nome.trim(), reparto: reparto.trim(), tipo, azienda: azienda.trim(), inForza,
         ...(mostraDataEvento ? { dataEvento } : {}),
+        ...(!operatore && omonimi.length > 0 ? { confermaDuplicato: true } : {}),
       };
       const res = await fetch(operatore ? `/api/admin/operatori/${operatore.id}` : "/api/admin/operatori", {
         method: operatore ? "PATCH" : "POST",
@@ -48,6 +52,10 @@ export default function FormOperatore({
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && Array.isArray(data?.omonimi)) {
+        setOmonimi(data.omonimi as Operatore[]);
+        return;
+      }
       if (!res.ok) throw new Error(data?.error ?? `Errore ${res.status}`);
       onSaved(data as Operatore);
     } catch (err) {
@@ -77,11 +85,11 @@ export default function FormOperatore({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Cognome *</label>
-              <input type="text" required className={inputCls} value={cognome} onChange={e => setCognome(e.target.value)} />
+              <input type="text" required className={inputCls} value={cognome} onChange={e => { setCognome(e.target.value); setOmonimi([]); }} />
             </div>
             <div>
               <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Nome</label>
-              <input type="text" className={inputCls} value={nome} onChange={e => setNome(e.target.value)} />
+              <input type="text" className={inputCls} value={nome} onChange={e => { setNome(e.target.value); setOmonimi([]); }} />
             </div>
           </div>
 
@@ -130,6 +138,20 @@ export default function FormOperatore({
             </div>
           )}
 
+          {omonimi.length > 0 && (
+            <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-base">
+              <p className="font-medium text-amber-900">Esiste già un operatore con questo nome:</p>
+              <ul className="mt-1 space-y-0.5 text-amber-900">
+                {omonimi.map(o => (
+                  <li key={o.id}>
+                    <span className="font-mono">{o.matricola}</span> · {o.reparto || "—"}{o.azienda ? ` · ${o.azienda}` : ""} · {o.inForza ? "in forza" : "non in forza"}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-amber-900">Se è la stessa persona, chiudi e riattiva quello esistente invece di crearne uno nuovo.</p>
+            </div>
+          )}
+
           {errore && <p className="text-base text-red-600">{errore}</p>}
 
           <div className="flex justify-end gap-3 pt-2">
@@ -141,7 +163,7 @@ export default function FormOperatore({
               className="px-4 py-2 text-base rounded font-medium text-white transition-colors disabled:opacity-60"
               style={{ background: salvando ? "var(--color-grey-mid)" : "var(--color-primary)", borderRadius: "var(--radius-button)" }}
             >
-              {salvando ? "Salvataggio…" : operatore ? "Salva" : "Crea operatore"}
+              {salvando ? "Salvataggio…" : operatore ? "Salva" : omonimi.length > 0 ? "Crea comunque" : "Crea operatore"}
             </button>
           </div>
         </form>

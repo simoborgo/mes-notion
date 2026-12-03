@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createOperatorePage } from "@/lib/operatoriRepository";
+import { createOperatorePage, getOperatoriOmonimi } from "@/lib/operatoriRepository";
 import { getSessionFromRequest, PARAMETRI_REPARTO_ROLES } from "@/lib/auth";
 import { logOperation } from "@/lib/audit";
 
@@ -14,10 +14,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Cognome obbligatorio" }, { status: 400 });
   }
 
+  const nome = typeof body.nome === "string" ? body.nome.trim() : "";
+
   try {
+    // Omonimi già presenti (anche non in forza): 409 finché il client non conferma esplicitamente,
+    // così un duplicato non nasce mai per distrazione o doppio invio.
+    if (body.confermaDuplicato !== true) {
+      const omonimi = await getOperatoriOmonimi(cognome, nome);
+      if (omonimi.length > 0) {
+        return NextResponse.json({ error: "Operatore già presente", omonimi }, { status: 409 });
+      }
+    }
+
     const operatore = await createOperatorePage({
       cognome,
-      nome: typeof body.nome === "string" ? body.nome.trim() : "",
+      nome,
       reparto: typeof body.reparto === "string" ? body.reparto.trim() : "",
       tipo: typeof body.tipo === "string" ? body.tipo.trim() : "",
       azienda: typeof body.azienda === "string" ? body.azienda.trim() : "",

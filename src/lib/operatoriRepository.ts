@@ -1,6 +1,7 @@
 import { pool } from "./db";
 import type { Operatore } from "./types";
 import { apriPeriodo, chiudiPeriodoAperto } from "./operatoriPeriodiRepository";
+import { normalizzaNome } from "./normalizzaNome";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapRow(r: any): Operatore {
@@ -28,6 +29,16 @@ export async function getOperatori(): Promise<Operatore[]> {
 export async function getTuttiOperatori(): Promise<Operatore[]> {
   const { rows } = await pool.query(`SELECT * FROM operatori ORDER BY cognome ASC`);
   return rows.map(mapRow);
+}
+
+// Operatori (anche non più in forza) con lo stesso Cognome+Nome — usato per avvisare prima di
+// creare un duplicato (caso reale 2026-11-14/16: stesse due persone create due volte a distanza
+// di giorni, con ore poi registrate su matricole diverse).
+export async function getOperatoriOmonimi(cognome: string, nome: string): Promise<Operatore[]> {
+  const c = normalizzaNome(cognome);
+  const n = normalizzaNome(nome);
+  const tutti = await getTuttiOperatori();
+  return tutti.filter(o => normalizzaNome(o.cognome ?? "") === c && normalizzaNome(o.nome ?? "") === n);
 }
 
 // CRUD Personale — stessa regola già in vigore su Notion: nessuna cancellazione reale,
