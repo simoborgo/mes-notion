@@ -15,12 +15,13 @@ interface RigaView {
 }
 
 export default function InventarioDettaglio({
-  inventarioId, stato, righe, puoChiudere,
+  inventarioId, stato, righe, puoChiudere, libero,
 }: {
   inventarioId: string;
   stato: "aperto" | "chiuso";
   righe: RigaView[];
   puoChiudere: boolean;
+  libero: boolean; // in un inventario libero "non contato" non significa "non più a magazzino"
 }) {
   const router = useRouter();
   const [soloDaContare, setSoloDaContare] = useState(stato === "aperto");
@@ -98,7 +99,7 @@ export default function InventarioDettaglio({
           )}
         </button>
 
-        {puoChiudere && daContareCount > disattivati.size && (
+        {puoChiudere && !libero && daContareCount > disattivati.size && (
           <button
             onClick={disattivaNonContati}
             disabled={disattivando}

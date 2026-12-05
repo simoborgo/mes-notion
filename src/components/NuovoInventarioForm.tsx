@@ -10,6 +10,7 @@ const AMBITI: { value: string; label: string }[] = [
   { value: "ubicazione", label: "Per ubicazione" },
   { value: "sotto_scorta", label: "Solo sotto scorta" },
   { value: "inventariato", label: "Solo voci Inventariati" },
+  { value: "libero", label: "Libero (aggiungi scansionando)" },
 ];
 
 export default function NuovoInventarioForm() {

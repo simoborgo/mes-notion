@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ArticoloFerramenta, OdpAttivo } from "@/lib/types";
 import type { InventarioAmbito } from "@/lib/inventarioFerramentaRepository";
+import { etichettaAmbito } from "@/lib/inventarioFerramentaAmbiti";
 import ScaricoKanbanCard from "./ScaricoKanbanCard";
 import ScaricoAPezzoCard from "./ScaricoAPezzoCard";
 
@@ -17,14 +18,6 @@ interface ScaricoAttivo {
   id: string;
   odpLabel: string | null;
 }
-
-const AMBITO_LABEL: Record<InventarioAmbito, string> = {
-  tutto: "Tutto il catalogo",
-  kanban: "Solo Kanban",
-  ubicazione: "Ubicazione",
-  sotto_scorta: "Sotto scorta",
-  inventariato: "Solo voci Inventariati",
-};
 
 function isSottoSoglia(a: ArticoloFerramenta): boolean {
   return a.sogliaMinima != null && a.giacenzaAttuale < a.sogliaMinima;
@@ -103,8 +96,7 @@ export default function ScaricoGate({
 
       {inventarioAperto && (
         <div className="rounded-lg px-3 py-2 text-xs font-medium" style={{ background: "#FEF3C7", color: "#92400E" }}>
-          ⚠ Inventario in corso ({AMBITO_LABEL[inventarioAperto.ambito]}
-          {inventarioAperto.ambitoValore ? `: ${inventarioAperto.ambitoValore}` : ""}) — verifica prima di scaricare
+          ⚠ Inventario in corso ({etichettaAmbito(inventarioAperto)}) — verifica prima di scaricare
           se questo articolo ne fa parte.
         </div>
       )}

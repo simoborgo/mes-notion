@@ -4,15 +4,9 @@ import { getSession, FERRAMENTA_ROLES } from "@/lib/auth";
 import { getInventarioAperto, getRigheByInventario } from "@/lib/inventarioFerramentaRepository";
 import NuovoInventarioForm from "@/components/NuovoInventarioForm";
 import FerramentaSubNav from "@/components/FerramentaSubNav";
+import { etichettaAmbito } from "@/lib/inventarioFerramentaAmbiti";
 
 export const dynamic = "force-dynamic";
-
-const AMBITO_LABEL: Record<string, string> = {
-  tutto: "Tutto il catalogo",
-  kanban: "Solo Kanban",
-  ubicazione: "Ubicazione",
-  sotto_scorta: "Sotto scorta",
-};
 
 export default async function InventarioPage() {
   const session = await getSession();
@@ -40,7 +34,7 @@ export default async function InventarioPage() {
         </div>
 
         {sessione ? (
-          <InventarioAttivoCard inventarioId={sessione.id} ambitoLabel={`${AMBITO_LABEL[sessione.ambito]}${sessione.ambitoValore ? `: ${sessione.ambitoValore}` : ""}`} apertoDa={sessione.apertoDa} />
+          <InventarioAttivoCard inventarioId={sessione.id} ambitoLabel={etichettaAmbito(sessione)} apertoDa={sessione.apertoDa} />
         ) : (
           <NuovoInventarioForm />
         )}
@@ -58,6 +52,13 @@ async function InventarioAttivoCard({ inventarioId, ambitoLabel, apertoDa }: { i
       <p className="text-xs font-bold uppercase tracking-wide" style={{ color: "#92400E" }}>Inventario in corso</p>
       <p className="text-sm" style={{ color: "var(--color-black)" }}>{ambitoLabel} — aperto da {apertoDa}</p>
       <p className="text-lg font-bold" style={{ color: "var(--color-black)" }}>{contate} / {righe.length} contati</p>
+      <Link
+        href="/ferramenta/scansione"
+        className="block text-center w-full py-3 rounded-xl text-sm font-bold text-white"
+        style={{ background: "var(--color-primary)" }}
+      >
+        Scansiona e conta
+      </Link>
       <Link
         href={`/ferramenta/inventario/${inventarioId}`}
         className="block text-center w-full py-3 rounded-xl text-sm font-bold text-white"

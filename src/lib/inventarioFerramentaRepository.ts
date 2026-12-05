@@ -1,6 +1,6 @@
 import { pool } from "./db";
 
-export type InventarioAmbito = "tutto" | "kanban" | "ubicazione" | "sotto_scorta" | "inventariato";
+export type InventarioAmbito = "tutto" | "kanban" | "ubicazione" | "sotto_scorta" | "inventariato" | "libero";
 export type InventarioStato = "aperto" | "chiuso";
 
 export interface InventarioSessione {
@@ -103,6 +103,30 @@ export async function apriInventario({
   } finally {
     client.release();
   }
+}
+
+export async function aggiungiRigaInventario(
+  inventarioId: string,
+  r: { articoloId: string; codiceOs1: string | null; descrizione: string | null; giacenzaTeorica: number }
+): Promise<InventarioRiga> {
+  // Se l'articolo è già in lista la riga resta com'è (teorica e conteggio compresi).
+  const { rows } = await pool.query(
+    `INSERT INTO inventario_righe_ferramenta (inventario_id, articolo_id, codice_os1, descrizione, giacenza_teorica)
+     VALUES ($1,$2,$3,$4,$5)
+     ON CONFLICT (inventario_id, articolo_id) DO UPDATE SET codice_os1 = EXCLUDED.codice_os1
+     RETURNING *`,
+    [inventarioId, r.articoloId, r.codiceOs1, r.descrizione, r.giacenzaTeorica]
+  );
+  return mapRiga(rows[0]);
+}
+
+export async function contaRigheInventario(inventarioId: string): Promise<{ totale: number; contate: number }> {
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS totale, count(giacenza_contata)::int AS contate
+     FROM inventario_righe_ferramenta WHERE inventario_id = $1`,
+    [inventarioId]
+  );
+  return { totale: rows[0].totale, contate: rows[0].contate };
 }
 
 export async function getInventarioAperto(): Promise<InventarioSessione | null> {

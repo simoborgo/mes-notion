@@ -2,15 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession, FERRAMENTA_ROLES } from "@/lib/auth";
 import { getInventariChiusi, getRigheByInventario } from "@/lib/inventarioFerramentaRepository";
+import { etichettaAmbito } from "@/lib/inventarioFerramentaAmbiti";
 
 export const dynamic = "force-dynamic";
-
-const AMBITO_LABEL: Record<string, string> = {
-  tutto: "Tutto il catalogo",
-  kanban: "Solo Kanban",
-  ubicazione: "Ubicazione",
-  sotto_scorta: "Sotto scorta",
-};
 
 function fmt(d: string) {
   return new Date(d).toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric" });
@@ -62,7 +56,7 @@ export default async function StoricoInventarioPage() {
               sessioni.map((s, i) => (
                 <tr key={s.id} className="border-b last:border-0">
                   <td className="px-4 py-3 whitespace-nowrap">{s.chiusoIl ? fmt(s.chiusoIl) : "—"}</td>
-                  <td className="px-4 py-3">{AMBITO_LABEL[s.ambito]}{s.ambitoValore ? `: ${s.ambitoValore}` : ""}</td>
+                  <td className="px-4 py-3">{etichettaAmbito(s)}</td>
                   <td className="px-4 py-3">{s.chiusoDa || s.apertoDa}</td>
                   <td className="px-4 py-3 tabular-nums">{righeCounts[i].articoli}</td>
                   <td className="px-4 py-3 tabular-nums">

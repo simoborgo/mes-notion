@@ -5,7 +5,7 @@ import { apriInventario, type InventarioAmbito } from "@/lib/inventarioFerrament
 import { getSessionFromRequest, FERRAMENTA_ROLES } from "@/lib/auth";
 import { logOperation } from "@/lib/audit";
 
-const AMBITI: InventarioAmbito[] = ["tutto", "kanban", "ubicazione", "sotto_scorta", "inventariato"];
+const AMBITI: InventarioAmbito[] = ["tutto", "kanban", "ubicazione", "sotto_scorta", "inventariato", "libero"];
 
 export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);
@@ -33,8 +33,9 @@ export async function POST(req: NextRequest) {
   else if (ambito === "ubicazione") inScope = tutti.filter(a => a.ubicazione === body.ambitoValore);
   else if (ambito === "sotto_scorta") inScope = tutti.filter(a => a.sogliaMinima != null && a.giacenzaAttuale < a.sogliaMinima);
   else if (ambito === "inventariato") inScope = tutti.filter(a => a.inventariato);
+  else if (ambito === "libero") inScope = []; // le righe si aggiungono scansionando
 
-  if (inScope.length === 0) {
+  if (inScope.length === 0 && ambito !== "libero") {
     return NextResponse.json({ error: "Nessun articolo nell'ambito selezionato" }, { status: 400 });
   }
 

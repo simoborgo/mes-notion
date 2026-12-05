@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import AggiungiInventarioFerramentaCard from "@/components/AggiungiInventarioFerramentaCard";
 import { getOdpAttivi } from "@/lib/schedeRepository";
 import { getArticoloFerramentaById } from "@/lib/articoliFerramentaRepository";
 import { getInventarioAperto, getRigaInventario } from "@/lib/inventarioFerramentaRepository";
@@ -32,6 +34,9 @@ export default async function ScaricoFerramentaPage({ params, searchParams }: { 
   return (
     <div className="max-w-md mx-auto space-y-5">
       <div>
+        <Link href="/ferramenta/scansione" className="float-right text-xs font-semibold underline" style={{ color: "var(--color-primary)" }}>
+          Scansiona
+        </Link>
         <h1 className="text-xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>
           {rigaInventario ? "Conteggio Inventario" : "Scarico Ferramenta"}
         </h1>
@@ -39,6 +44,10 @@ export default async function ScaricoFerramentaPage({ params, searchParams }: { 
           {rigaInventario ? "Inserisci la quantità reale contata per questo articolo." : "Segnala il consumo di questo articolo."}
         </p>
       </div>
+
+      {!rigaInventario && sessione?.ambito === "libero" && (
+        <AggiungiInventarioFerramentaCard articoloId={articolo.id} sessioneId={sessione.id} />
+      )}
 
       {rigaInventario && sessione ? (
         <InventarioConteggioCard articolo={articolo} riga={rigaInventario} sessioneId={sessione.id} />
