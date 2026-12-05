@@ -1,4 +1,5 @@
-import { getSchede } from "@/lib/schedeRepository";
+import { getSchede, getSottoschede } from "@/lib/schedeRepository";
+import { getCommesse } from "@/lib/commesseRepository";
 import { getRitiri } from "@/lib/ritiriRepository";
 import FormScaricoMateriale from "@/components/FormScaricoMateriale";
 import { getSession, SCARICO_MATERIALE_ROLES } from "@/lib/auth";
@@ -13,7 +14,12 @@ export default async function ScaricoMaterialePage() {
   if (!session) redirect("/login");
   if (!SCARICO_MATERIALE_ROLES.includes(session.role)) redirect("/");
 
-  const [schede, ritiri] = await Promise.all([getSchede(), getRitiri()]);
+  const [schede, sottoschede, commesse, ritiri] = await Promise.all([
+    getSchede(), getSottoschede(), getCommesse(), getRitiri(),
+  ]);
+  // Il ritiro può essere agganciato anche a una sottoscheda
+  const schedaById = new Map([...schede, ...sottoschede].map(s => [s.id, s]));
+  const commessaById = new Map(commesse.map(c => [c.id, c]));
 
   const soglia = Date.now() - QUINDICI_GIORNI_MS;
   const suggerimenti = ritiri
@@ -23,7 +29,20 @@ export default async function ScaricoMaterialePage() {
       return !!data && new Date(data).getTime() >= soglia;
     })
     .sort((a, b) => (b.dataFatto || b.dataTrasporto || "").localeCompare(a.dataFatto || a.dataTrasporto || ""))
-    .slice(0, 15);
+    .slice(0, 15)
+    .map(r => {
+      const scheda = r.numeroOrdineId ? schedaById.get(r.numeroOrdineId) : undefined;
+      const padre = scheda?.parentId ? schedaById.get(scheda.parentId) : undefined;
+      // Senza scheda (o con scheda senza commessa) vale la commessa collegata direttamente al ritiro
+      const commessaId = scheda?.commessaId || padre?.commessaId || r.commessaId;
+      const commessa = commessaId ? commessaById.get(commessaId) : undefined;
+      return {
+        ...r,
+        cliente: [commessa?.cliente, commessa?.localita].filter(Boolean).join(" - "),
+        commessa: commessa?.numeroCommessa ?? "",
+        posizione: scheda?.posizione || padre?.posizione || "",
+      };
+    });
 
   return (
     <div className="max-w-2xl mx-auto py-6 px-4 space-y-6">

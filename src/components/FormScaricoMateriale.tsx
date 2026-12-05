@@ -15,16 +15,34 @@ function toBase64(file: File): Promise<string> {
   });
 }
 
+export type SuggerimentoRitiro = Ritiro & { cliente: string; commessa: string; posizione: string };
+
+type RiferimentiOdp = { cliente: string; commessa: string; posizione: string };
+
+function Riferimenti({ cliente, commessa, posizione }: RiferimentiOdp) {
+  const righe = [["Cliente", cliente], ["Commessa", commessa], ["Posizione", posizione]];
+  return (
+    <span className="grid gap-x-2" style={{ gridTemplateColumns: "auto 1fr" }}>
+      {righe.map(([etichetta, valore]) => (
+        <span key={etichetta} className="contents">
+          <span style={{ color: "var(--color-grey-mid)" }}>{etichetta}</span>
+          <span className="break-words min-w-0" style={{ color: "var(--color-black)" }}>{valore || "—"}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function fmtData(d: string | null): string {
   if (!d) return "—";
   const dt = new Date(d);
   return dt.toLocaleDateString("it-IT");
 }
 
-export default function FormScaricoMateriale({ schede, suggerimenti = [] }: { schede: Scheda[]; suggerimenti?: Ritiro[] }) {
+export default function FormScaricoMateriale({ schede, suggerimenti = [] }: { schede: Scheda[]; suggerimenti?: SuggerimentoRitiro[] }) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Scheda | null>(null);
-  const [odpLibero, setOdpLibero] = useState<{ id: string; label: string } | null>(null);
+  const [odpLibero, setOdpLibero] = useState<({ id: string; label: string } & RiferimentiOdp) | null>(null);
   const [descrizione, setDescrizione] = useState("");
   const [foto, setFoto] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
@@ -65,12 +83,12 @@ export default function FormScaricoMateriale({ schede, suggerimenti = [] }: { sc
     setPreviews(prev => prev.filter((_, i) => i !== idx));
   }
 
-  function applicaSuggerimento(r: Ritiro) {
+  function applicaSuggerimento(r: SuggerimentoRitiro) {
     setDescrizione(r.descrizioneMerce || r.causale || "");
     setSelected(null);
     setSearch("");
     if (r.numeroOrdineId && r.numeroOrdine) {
-      setOdpLibero({ id: r.numeroOrdineId, label: r.numeroOrdine });
+      setOdpLibero({ id: r.numeroOrdineId, label: r.numeroOrdine, cliente: r.cliente, commessa: r.commessa, posizione: r.posizione });
     } else {
       setOdpLibero(null);
     }
@@ -160,17 +178,18 @@ export default function FormScaricoMateriale({ schede, suggerimenti = [] }: { sc
           <label className="block text-sm font-semibold mb-2" style={{ color: "var(--color-black)" }}>
             Ritiri recenti — precompila
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {suggerimenti.map(r => (
               <button
                 key={r.id}
                 onClick={() => applicaSuggerimento(r)}
-                className="text-left px-3 py-2 rounded-lg border text-xs hover:bg-orange-50"
+                className="flex flex-col gap-1 text-left px-3 py-2 rounded-lg border text-xs hover:bg-orange-50"
                 style={{ borderColor: "#e5e4e0" }}
               >
                 <span className="font-semibold block" style={{ color: "var(--color-black)" }}>
                   {r.numeroOrdine || r.descrizioneMerce || "Ritiro"}
                 </span>
+                <Riferimenti cliente={r.cliente} commessa={r.commessa} posizione={r.posizione} />
                 <span style={{ color: "var(--color-grey-mid)" }}>
                   {[r.fornitore, fmtData(r.dataFatto || r.dataTrasporto)].filter(Boolean).join(" · ")}
                 </span>
@@ -195,6 +214,12 @@ export default function FormScaricoMateriale({ schede, suggerimenti = [] }: { sc
               <p className="font-bold text-xl" style={{ color: "var(--color-black)" }}>{odpEffettivo.label}</p>
               {selected?.clienteInfo && (
                 <p className="text-sm truncate" style={{ color: "var(--color-grey-mid)" }}>{selected.clienteInfo}</p>
+              )}
+              {selected?.posizione && (
+                <p className="text-sm" style={{ color: "var(--color-grey-mid)" }}>Posizione {selected.posizione}</p>
+              )}
+              {odpLibero && !selected && (
+                <div className="text-sm mt-1"><Riferimenti {...odpLibero} /></div>
               )}
             </div>
             {selected && <BadgeStato stato={selected.statoProduzione} />}
