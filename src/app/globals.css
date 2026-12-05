@@ -176,12 +176,16 @@ header a {
 }
 
 /* Scrollbar sempre visibili e ben cliccabili (alcuni PC/trackpad le nascondono
-   o le rendono sottilissime, e le tabelle larghe diventano irraggiungibili). */
-.overflow-x-auto,
-.overflow-auto,
-.overflow-y-auto {
-  scrollbar-width: auto;
-  scrollbar-color: var(--color-grey-icon) var(--color-offwhite);
+   o le rendono sottilissime, e le tabelle larghe diventano irraggiungibili).
+   Le proprietà standard vanno solo ai browser senza ::-webkit-scrollbar (Firefox):
+   Chrome, se le trova, ignora le regole webkit e la barra torna a scomparsa. */
+@supports not selector(::-webkit-scrollbar) {
+  .overflow-x-auto,
+  .overflow-auto,
+  .overflow-y-auto {
+    scrollbar-width: auto;
+    scrollbar-color: var(--color-grey-icon) var(--color-offwhite);
+  }
 }
 .overflow-x-auto::-webkit-scrollbar,
 .overflow-auto::-webkit-scrollbar,
