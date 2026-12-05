@@ -52,6 +52,13 @@ async function InventarioAttivoCard({ inventarioId, ambitoLabel, apertoDa }: { i
       <p className="text-sm" style={{ color: "var(--color-black)" }}>{ambitoLabel} — aperto da {apertoDa}</p>
       <p className="text-lg font-bold" style={{ color: "var(--color-black)" }}>{contate} / {righe.length} contati</p>
       <Link
+        href="/verniciatura/magazzino/scansione"
+        className="block text-center w-full py-3 rounded-xl text-sm font-bold text-white"
+        style={{ background: "var(--color-primary)" }}
+      >
+        Scansiona e conta
+      </Link>
+      <Link
         href={`/verniciatura/magazzino/inventario/${inventarioId}`}
         className="block text-center w-full py-3 rounded-xl text-sm font-bold text-white"
         style={{ background: "#92400E" }}

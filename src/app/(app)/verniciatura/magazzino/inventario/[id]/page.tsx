@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getSession, MAGAZZINO_VERNICI_ROLES } from "@/lib/auth";
 import { getInventarioById, getRigheByInventario, AMBITO_VERNICI_LABEL } from "@/lib/inventarioMagazzinoRepository";
@@ -37,6 +38,15 @@ export default async function InventarioVerniciDettaglioPage({ params }: { param
           {" · "}{contate} / {righe.length} contati
         </p>
       </div>
+      {sessione.stato === "aperto" && (
+        <Link
+          href="/verniciatura/magazzino/scansione"
+          className="block sm:inline-block text-center px-6 py-3 rounded-xl text-sm font-bold text-white"
+          style={{ background: "var(--color-primary)" }}
+        >
+          Scansiona e conta
+        </Link>
+      )}
       {mostraAggiungi && <AggiungiVerniceLiberoForm inventarioId={id} vernici={vernici} />}
       <InventarioVerniciDettaglio inventarioId={id} stato={sessione.stato} righe={righe} puoChiudere={MAGAZZINO_VERNICI_ROLES.includes(session.role)} />
     </div>

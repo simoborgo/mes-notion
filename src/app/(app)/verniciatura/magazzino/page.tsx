@@ -20,14 +20,14 @@ export default async function MagazzinoVerniciPage() {
   return (
     <div className="space-y-4">
       <VerniciaturaSubNav canProduzione={VERNICIATURA_ROLES.includes(session.role)} canMagazzino={true} />
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>Magazzino Vernici</h1>
           <p className="text-sm mt-1" style={{ color: "var(--color-grey-mid)" }}>
             Giacenze, carico e scarico — nessuna soglia di riordino, solo quantità.
           </p>
         </div>
-        <div className="shrink-0 flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ImportaVerniciButton />
           <a
             href="/api/verniciatura/vernici/export"
@@ -36,6 +36,13 @@ export default async function MagazzinoVerniciPage() {
           >
             Esporta CSV
           </a>
+          <Link
+            href="/verniciatura/magazzino/scansione"
+            className="text-sm px-4 py-2 rounded-lg font-semibold whitespace-nowrap text-white transition-opacity hover:opacity-90"
+            style={{ background: "var(--color-primary)" }}
+          >
+            Scansiona
+          </Link>
           <Link
             href="/verniciatura/magazzino/cerca"
             className="text-sm px-4 py-2 rounded-lg font-medium whitespace-nowrap border transition-colors hover:opacity-90"

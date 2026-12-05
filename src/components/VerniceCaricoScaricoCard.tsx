@@ -115,6 +115,9 @@ export default function VerniceCaricoScaricoCard({ vernice }: { vernice: Vernice
         >
           Registra un altro movimento
         </button>
+        <Link href="/verniciatura/magazzino/scansione" className="block text-center text-sm font-semibold underline" style={{ color: "#166534" }}>
+          Scansiona un&apos;altra vernice
+        </Link>
         <Link href="/verniciatura/magazzino/cerca" className="block text-center text-sm underline" style={{ color: "#166534" }}>
           ← Cerca un&apos;altra vernice
         </Link>
@@ -124,9 +127,14 @@ export default function VerniceCaricoScaricoCard({ vernice }: { vernice: Vernice
 
   return (
     <div className="rounded-xl border-2 p-4 space-y-3" style={{ borderColor: "#e5e4e0", background: "white" }}>
-      <Link href="/verniciatura/magazzino/cerca" className="inline-flex items-center gap-1 text-xs underline" style={{ color: "var(--color-primary)" }}>
-        ← Cerca un&apos;altra vernice
-      </Link>
+      <div className="flex justify-between gap-3">
+        <Link href="/verniciatura/magazzino/cerca" className="inline-flex items-center gap-1 text-xs underline" style={{ color: "var(--color-primary)" }}>
+          ← Cerca un&apos;altra vernice
+        </Link>
+        <Link href="/verniciatura/magazzino/scansione" className="text-xs font-semibold underline" style={{ color: "var(--color-primary)" }}>
+          Scansiona
+        </Link>
+      </div>
       <div>
         <p className="font-bold text-lg" style={{ color: "var(--color-black)" }}>{titolo}</p>
         <p className="text-sm" style={{ color: "var(--color-grey-mid)" }}>{vernice.tipologia}{vernice.codiceInventario ? ` · ${vernice.codiceInventario}` : ""}</p>
