@@ -29,7 +29,7 @@ export default async function ScaricoMaterialePage() {
       return !!data && new Date(data).getTime() >= soglia;
     })
     .sort((a, b) => (b.dataFatto || b.dataTrasporto || "").localeCompare(a.dataFatto || a.dataTrasporto || ""))
-    .slice(0, 15)
+    .slice(0, 4)
     .map(r => {
       const scheda = r.numeroOrdineId ? schedaById.get(r.numeroOrdineId) : undefined;
       const padre = scheda?.parentId ? schedaById.get(scheda.parentId) : undefined;

@@ -247,7 +247,8 @@ export default function TabellaRitiri({
 
   async function doStatoChange(id: string, nuovoStato: string, newDataTrasporto?: string) {
     const vecchioStato = ritiri.find((r) => r.id === id)?.stato ?? "";
-    setRitiri((prev) => prev.map((r) => (r.id === id ? { ...r, stato: nuovoStato } : r)));
+    const vecchiaData = ritiri.find((r) => r.id === id)?.dataTrasporto ?? null;
+    setRitiri((prev) => prev.map((r) => (r.id === id ? { ...r, stato: nuovoStato, ...(newDataTrasporto !== undefined ? { dataTrasporto: newDataTrasporto } : {}) } : r)));
     setLoadingIds((prev) => new Set(prev).add(id));
     try {
       const body: Record<string, unknown> = { stato: nuovoStato };
@@ -261,11 +262,47 @@ export default function TabellaRitiri({
       const updated: Ritiro = await res.json();
       setRitiri((prev) => prev.map((r) => (r.id === id ? updated : r)));
     } catch {
-      setRitiri((prev) => prev.map((r) => (r.id === id ? { ...r, stato: vecchioStato } : r)));
+      setRitiri((prev) => prev.map((r) => (r.id === id ? { ...r, stato: vecchioStato, dataTrasporto: vecchiaData } : r)));
       setToast("Errore durante l'aggiornamento dello stato. Riprova.");
     } finally {
       setLoadingIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
     }
+  }
+
+  async function programma(r: Ritiro, data: string) {
+    setLoadingIds((prev) => new Set(prev).add(r.id));
+    try {
+      const res = await fetch(`/api/ritiri/${r.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataTrasporto: data }),
+      });
+      if (!res.ok) throw new Error("Errore aggiornamento");
+      const updated: Ritiro = await res.json();
+      setRitiri((prev) => prev.map((x) => (x.id === r.id ? updated : x)));
+    } catch {
+      setToast("Errore durante la programmazione. Riprova.");
+    } finally {
+      setLoadingIds((prev) => { const next = new Set(prev); next.delete(r.id); return next; });
+    }
+  }
+
+  // Comandi di programmazione per un movimento ancora senza data. La data si scrive con una PATCH,
+  // ammessa solo a WRITE_ROLES.
+  function renderProgramma(r: Ritiro) {
+    if (r.dataTrasporto || r.stato === "Fatto" || !canDelete) return null;
+    // Per una Consegna di un giro, il rientro previsto del Ritiro gemello dice entro quando muoversi
+    const rientro = r.tipoMovimento === "Consegna" && r.giroId
+      ? ritiri.find((x) => x.giroId === r.giroId && x.tipoMovimento === "Ritiro" && x.stato !== "Fatto")?.dataTrasporto
+      : null;
+    return (
+      <ProgrammaRapido
+        todayStr={todayStr}
+        rientroPrevisto={rientro ?? null}
+        loading={loadingIds.has(r.id)}
+        onProgramma={(data) => programma(r, data)}
+      />
+    );
   }
 
   // Il fornitore ha portato/ritirato lui il materiale: il movimento va direttamente in Fatto, segnato
@@ -293,6 +330,12 @@ export default function TabellaRitiri({
   function handleStatoChange(id: string, nuovoStato: string) {
     const r = ritiri.find(r => r.id === id);
     if (!r) return;
+    // "In corso" vuol dire che si sta facendo adesso: il movimento passa a oggi senza chiedere,
+    // anche se era senza data. Il rientro previsto del giro non cambia.
+    if (nuovoStato === "In corso") {
+      doStatoChange(id, nuovoStato, getDatePart(r.dataTrasporto) === todayStr ? undefined : todayStr);
+      return;
+    }
     // Se il ritiro non è di oggi, chiedi conferma prima di modificare lo stato
     if (r.dataTrasporto && getDatePart(r.dataTrasporto) !== todayStr) {
       setConfermaStato({ id, nuovoStato, dataTrasportoOriginale: r.dataTrasporto });
@@ -404,8 +447,9 @@ export default function TabellaRitiri({
       groupMap.get(dateKey)!.items.push(r);
     }
     return Array.from(groupMap.values()).sort((a, b) => {
-      if (a.dateKey === "senza-data") return 1;
-      if (b.dateKey === "senza-data") return -1;
+      // I movimenti senza data sono lavoro da decidere: stanno in cima
+      if (a.dateKey === "senza-data") return -1;
+      if (b.dateKey === "senza-data") return 1;
       return a.dateKey.localeCompare(b.dateKey);
     });
   }, [filteredAttivi]);
@@ -575,6 +619,8 @@ export default function TabellaRitiri({
             )}
           </div>
         )}
+
+        {renderProgramma(r)}
 
         <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t" style={{ borderColor: "#f0efeb" }}>
           {canWrite && transizioniPossibili.map((stato) => {
@@ -1018,6 +1064,7 @@ export default function TabellaRitiri({
                           )}
                         </td>
                         <td className="px-4 py-4">
+                          {!r.dataTrasporto && canDelete && <div className="mb-2">{renderProgramma(r)}</div>}
                           {canWrite && (
                             <div className="flex items-center gap-2 mb-2">
                               {transizioniPossibili.map((stato) => (
@@ -1525,16 +1572,16 @@ function GiornoHeader({ dateKey, label, count, todayStr, compatto = false }: {
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   })();
   const rel =
-    dateKey === "senza-data" ? null
+    dateKey === "senza-data" ? { txt: "Manca la data", bg: "#FEF3C7", fg: "#92400E", accent: "#D97706" }
     : dateKey < todayStr ? { txt: "In ritardo", bg: "#FEE2E2", fg: "#B91C1C", accent: "#DC2626" }
     : dateKey === todayStr ? { txt: "Oggi", bg: "#FFEDD5", fg: "#C2410C", accent: "var(--color-primary)" }
     : dateKey === domani ? { txt: "Domani", bg: "#DBEAFE", fg: "#1D4ED8", accent: "#3B82F6" }
     : null;
-  const accent = rel?.accent ?? (dateKey === "senza-data" ? "#9CA3AF" : "#4B5563");
+  const accent = rel?.accent ?? "#4B5563";
   return (
     <div
       className={`flex items-center gap-3 rounded-md ${compatto ? "px-3 py-1.5" : "px-4 py-2.5"}`}
-      style={{ background: "#F3F2EE", borderLeft: `4px solid ${accent}` }}
+      style={{ background: dateKey === "senza-data" ? "#FFFBEB" : "#F3F2EE", borderLeft: `4px solid ${accent}` }}
     >
       <span className={compatto ? "text-sm" : "text-base"} aria-hidden="true">{dateKey === "senza-data" ? "🗂" : "📅"}</span>
       <span className={`font-bold ${compatto ? "text-sm" : "text-base"}`} style={{ color: "var(--color-black)" }}>{label}</span>
@@ -1546,6 +1593,53 @@ function GiornoHeader({ dateKey, label, count, todayStr, compatto = false }: {
       <span className="ml-auto text-xs font-semibold tabular-nums" style={{ color: "var(--color-grey-mid)" }}>
         {count} moviment{count === 1 ? "o" : "i"}
       </span>
+    </div>
+  );
+}
+
+function ProgrammaRapido({ todayStr, rientroPrevisto, loading, onProgramma }: {
+  todayStr: string; rientroPrevisto: string | null; loading: boolean; onProgramma: (data: string) => void;
+}) {
+  const [data, setData] = useState("");
+  const iso = (d: Date) => {
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  };
+  // Prossimo giorno lavorativo (salta sabato e domenica; per i festivi c'è il campo data)
+  const prossimo = new Date(`${todayStr}T12:00`);
+  do { prossimo.setDate(prossimo.getDate() + 1); } while (prossimo.getDay() === 0 || prossimo.getDay() === 6);
+  const prossimoLabel = prossimo.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "numeric" });
+  const btn = "px-2.5 py-1.5 rounded text-xs font-bold border bg-white whitespace-nowrap hover:bg-amber-100 disabled:opacity-40";
+  const stile = { borderColor: "#F59E0B", color: "#92400E" };
+
+  return (
+    <div className="rounded-md p-2 space-y-1.5" style={{ background: "#FFFBEB", border: "1px dashed #F59E0B" }}>
+      <div className="text-xs font-semibold" style={{ color: "#92400E" }}>
+        Programma{rientroPrevisto ? ` · rientro previsto ${fmt(rientroPrevisto, false)}` : ""}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" className={btn} style={stile} disabled={loading} onClick={() => onProgramma(todayStr)}>Oggi</button>
+        <button type="button" className={btn} style={stile} disabled={loading} onClick={() => onProgramma(iso(prossimo))}>{prossimoLabel}</button>
+        <input
+          type="date"
+          aria-label="Data di trasporto"
+          min={todayStr}
+          value={data}
+          onChange={(e) => setData(e.target.value)}
+          className="border rounded px-1.5 py-1 text-xs bg-white"
+          style={{ borderColor: "#d1d5db" }}
+        />
+        {/* Conferma esplicita: digitando, il campo data passa da valori intermedi */}
+        <button
+          type="button"
+          className="px-2.5 py-1.5 rounded text-xs font-bold text-white disabled:opacity-40"
+          style={{ background: "#D97706" }}
+          disabled={loading || data < todayStr}
+          onClick={() => onProgramma(data)}
+        >
+          OK
+        </button>
+      </div>
     </div>
   );
 }
