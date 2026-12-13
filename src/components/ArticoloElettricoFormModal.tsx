@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ArticoloElettrico, UnitaMisuraArticoloElettrico } from "@/lib/types";
+import { TIPI_ARTICOLO_ELETTRICO } from "@/lib/materialeElettricoEtichette";
 
 const inputCls = "w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300";
 const inputDisabledCls = "w-full border rounded px-3 py-2 text-sm bg-gray-100 text-gray-500 cursor-not-allowed";
@@ -15,6 +16,7 @@ interface Props {
 
 export default function ArticoloElettricoFormModal({ articolo, onClose, onSalvato }: Props) {
   const isEdit = !!articolo;
+  const codiceBloccato = !!articolo?.codiceInventario;
   const [codice, setCodice] = useState(articolo?.codice ?? "");
   const [tipoArticolo, setTipoArticolo] = useState(articolo?.tipoArticolo ?? "");
   const [marca, setMarca] = useState(articolo?.marca ?? "");
@@ -45,7 +47,7 @@ export default function ArticoloElettricoFormModal({ articolo, onClose, onSalvat
         colore: colore.trim() || null,
         fornitore: fornitore.trim() || null,
         codiceFornitore: codiceFornitore.trim() || null,
-        ...(isEdit ? {} : { codiceInventario: codiceInventario.trim() || null }),
+        ...(codiceBloccato ? {} : { codiceInventario: codiceInventario.trim() || null }),
         unitaMisura: unitaMisura || null,
         clienteRiferimento: clienteRiferimento.trim() || null,
         ...(isEdit ? { attivo } : {}),
@@ -78,7 +80,12 @@ export default function ArticoloElettricoFormModal({ articolo, onClose, onSalvat
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Tipo articolo</label>
-              <input type="text" className={inputCls} value={tipoArticolo} onChange={(e) => setTipoArticolo(e.target.value)} placeholder="Cavo, Alimentatore, Strip LED, Faretto…" />
+              <select className={inputCls} value={tipoArticolo} onChange={(e) => setTipoArticolo(e.target.value)}>
+                <option value="">—</option>
+                {/* un valore scritto a mano in precedenza resta selezionabile, non va perso al salvataggio */}
+                {tipoArticolo && !TIPI_ARTICOLO_ELETTRICO.includes(tipoArticolo) && <option value={tipoArticolo}>{tipoArticolo}</option>}
+                {TIPI_ARTICOLO_ELETTRICO.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
             </div>
             <div>
               <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Marca</label>
@@ -131,14 +138,14 @@ export default function ArticoloElettricoFormModal({ articolo, onClose, onSalvat
               <input type="text" className={inputCls} value={codice} onChange={(e) => setCodice(e.target.value)} />
             </div>
             <div>
-              <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Cod. inventario {isEdit && <span className="normal-case font-normal">(non modificabile)</span>}</label>
+              <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Cod. inventario {codiceBloccato && <span className="normal-case font-normal">(non modificabile)</span>}</label>
               <input
                 type="text"
-                className={isEdit ? inputDisabledCls : inputCls}
+                className={codiceBloccato ? inputDisabledCls : inputCls}
                 value={codiceInventario}
                 onChange={(e) => setCodiceInventario(e.target.value)}
-                disabled={isEdit}
-                readOnly={isEdit}
+                disabled={codiceBloccato}
+                readOnly={codiceBloccato}
               />
             </div>
             <div>

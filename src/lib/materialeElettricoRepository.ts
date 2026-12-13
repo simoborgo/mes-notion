@@ -58,6 +58,11 @@ export async function getArticoloElettricoById(id: string): Promise<ArticoloElet
   return mapRow(rows[0]);
 }
 
+export async function getArticoloElettricoByCodiceInventario(codiceInventario: string): Promise<ArticoloElettrico | null> {
+  const { rows } = await pool.query(`SELECT * FROM materiale_elettrico WHERE codice_inventario = $1`, [codiceInventario]);
+  return rows[0] ? mapRow(rows[0]) : null;
+}
+
 export async function createArticoloElettrico(data: {
   codice?: string | null;
   tipoArticolo?: string | null;

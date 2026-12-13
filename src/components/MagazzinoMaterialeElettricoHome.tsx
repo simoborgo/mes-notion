@@ -155,6 +155,21 @@ export default function MagazzinoMaterialeElettricoHome({ articoli: initial }: {
                   <td className="px-4 py-3 tabular-nums">{p.giacenzaAttuale}</td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2 justify-end items-center">
+                      {p.codiceInventario ? (
+                        <a
+                          href={`/api/magazzino/materiale-elettrico/${p.id}/etichetta`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs underline whitespace-nowrap"
+                          style={{ color: "var(--color-primary)" }}
+                        >
+                          Etichetta
+                        </a>
+                      ) : (
+                        <span className="text-xs whitespace-nowrap cursor-help" style={{ color: "#9ca3af" }} title="Assegna un Codice Inventario da Modifica per stampare l'etichetta">
+                          Etichetta
+                        </span>
+                      )}
                       <button
                         onClick={() => setFormModale({ articolo: p })}
                         className="text-xs underline whitespace-nowrap"

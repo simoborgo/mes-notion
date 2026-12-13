@@ -23,7 +23,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params;
     const body = await req.json();
 
+    const nuovoCodice = typeof body.codiceInventario === "string" ? body.codiceInventario.trim() : "";
+    const assegnaCodice = !!nuovoCodice && !(await getArticoloElettricoById(id)).codiceInventario;
+
     const articolo = await updateArticoloElettrico(id, {
+      ...(assegnaCodice ? { codiceInventario: nuovoCodice } : {}),
       codice: body.codice,
       tipoArticolo: body.tipoArticolo,
       marca: body.marca,
@@ -43,6 +47,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error("[PATCH /api/magazzino/materiale-elettrico]", message);
+    if (message.includes("uq_materiale_elettrico_")) {
+      return NextResponse.json({ error: "Codice inventario già usato da un altro articolo" }, { status: 409 });
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
