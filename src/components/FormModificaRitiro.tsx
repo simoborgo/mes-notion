@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { confermaSeManca } from "@/lib/movimentiGiroClient";
 import SelezioneGiro from "./SelezioneGiro";
 import type { Ritiro, RitiroUpdate, Scheda, Commessa, TrasportoMovimento } from "@/lib/types";
 
@@ -124,6 +125,7 @@ export default function FormModificaRitiro({ ritiro, schede = [], fornitori = []
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (form.stato === "Fatto" && ritiro.stato !== "Fatto" && !(await confermaSeManca({ ritiroIds: [ritiro.id] }, "Segnare comunque il rientro a saldo?"))) return;
     setSaving(true);
     setError("");
     try {

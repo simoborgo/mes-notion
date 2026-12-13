@@ -5,7 +5,7 @@ import { uploadFotoGiro, deleteDriveFile } from "./googleDriveSchede";
 // Foto di un giro esterno. Separato da giriRepository perché dipende da schedeRepository (cartella
 // Drive della scheda), che a sua volta importa giriRepository: tenerle insieme creerebbe un ciclo.
 
-export async function appendFotoToGiro(giroId: string, fotoBase64Array: string[]): Promise<void> {
+export async function appendFotoToGiro(giroId: string, fotoBase64Array: string[], registroId: string | null = null): Promise<void> {
   if (!fotoBase64Array.length) return;
   const { rows } = await pool.query(`SELECT scheda_id FROM schede_giri WHERE id = $1`, [giroId]);
   if (rows.length === 0) throw new Error(`Giro non trovato: ${giroId}`);
@@ -17,7 +17,7 @@ export async function appendFotoToGiro(giroId: string, fotoBase64Array: string[]
   for (const base64 of fotoBase64Array) {
     const { buffer, mimeType } = decodeBase64File(base64);
     const uploaded = await uploadFotoGiro(folderId, buffer, ordine, mimeType);
-    await pool.query(`INSERT INTO schede_giri_foto (giro_id, drive_file_id, ordine) VALUES ($1,$2,$3)`, [giroId, uploaded.id, ordine]);
+    await pool.query(`INSERT INTO schede_giri_foto (giro_id, drive_file_id, ordine, registro_id) VALUES ($1,$2,$3,$4)`, [giroId, uploaded.id, ordine, registroId]);
     ordine++;
   }
 }

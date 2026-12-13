@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { confermaSeManca } from "@/lib/movimentiGiroClient";
 import type { Scheda, Ritiro } from "@/lib/types";
 
 function fmt(d: string | null) {
@@ -27,6 +28,7 @@ export default function RientroQualitaCard({
 
   async function handleConferma() {
     if (stato === "loading" || stato === "done") return;
+    if (!(await confermaSeManca({ schedaIds: [scheda.id] }, "Completare comunque?"))) return;
     setStato("loading");
     setError("");
     try {

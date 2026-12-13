@@ -4,8 +4,9 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Scheda } from "@/lib/types";
 import { MODIFICA_SCHEDA_ROLES, type Role } from "@/lib/roles";
-import { leggiMovimentiAperti, testoConferma, chiudiMovimenti, segnalaVerifica, proponiStatoScheda } from "@/lib/movimentiGiroClient";
+import { leggiMovimentiAperti, testoConferma, chiudiMovimenti, segnalaVerifica, proponiStatoScheda, confermaSeManca } from "@/lib/movimentiGiroClient";
 import BadgeStato from "./BadgeStato";
+import BadgeParziale from "./BadgeParziale";
 import ModaleOrdineFornitore from "./ModaleOrdineFornitore";
 import ModaleAnteprimaScheda from "./ModaleAnteprimaScheda";
 
@@ -245,6 +246,7 @@ export default function TabellaLavorazioniEsterne({
     const etichetta = tipo === "uscita" ? "uscita" : "rientro";
     const dove = `${s.odp || s.numeroScheda || "scheda"}${s.fornitore ? ` (${s.fornitore})` : ""}`;
     if (!confirm(`Segnare ${etichetta} oggi per ${dove}?`)) return;
+    if (tipo === "rientro" && !(await confermaSeManca({ schedaIds: [s.id] }, "Segnare comunque il rientro a saldo?"))) return;
     setErrore("");
     // Letti prima dell'azione: dopo un rientro il giro aperto della scheda non è più lo stesso.
     const aperti = await leggiMovimentiAperti(s.id, "attivo", tipo);
@@ -408,7 +410,7 @@ export default function TabellaLavorazioniEsterne({
                       ) : "—"}
                     </td>
                     <td className="px-4 py-3.5 text-base max-w-[200px] truncate" title={s.fornitore || ""}>{s.fornitore || "—"}</td>
-                    <td className="px-4 py-3.5">{s.statoProdEsterna ? <BadgeStato stato={s.statoProdEsterna} /> : "—"}</td>
+                    <td className="px-4 py-3.5"><div className="flex flex-col items-start gap-1">{s.statoProdEsterna ? <BadgeStato stato={s.statoProdEsterna} /> : "—"}<BadgeParziale scheda={s} /></div></td>
                     <td className="px-4 py-3.5">
                       <div className="flex flex-col items-start gap-1">
                         {s.pdfOrdineFornitore.map((pdf, i) => (

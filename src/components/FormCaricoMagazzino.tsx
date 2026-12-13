@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
+import { confermaSeManca } from "@/lib/movimentiGiroClient";
 import { useRouter } from "next/navigation";
 import type { Scheda } from "@/lib/types";
 import BadgeStato from "./BadgeStato";
@@ -124,6 +125,7 @@ export default function FormCaricoMagazzino({ schede, sottoschede = [], fornitor
 
   async function submit() {
     if (!odpEffettivo || foto.length === 0 || status === "loading") return;
+    if (dest === "Magazzino interno" && !(await confermaSeManca({ schedaIds: [odpEffettivo.id], figlie: true }, "Caricare comunque a magazzino?"))) return;
     setStatus("loading");
     setErrorMsg("");
     setWarnings([]);

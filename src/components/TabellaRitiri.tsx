@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { confermaSeManca } from "@/lib/movimentiGiroClient";
+import RiquadroRegistroGiro from "./RiquadroRegistroGiro";
 import type { Ritiro, Scheda, Commessa } from "@/lib/types";
-import { WRITE_ROLES, RITIRI_CREATE_ROLES, type Role } from "@/lib/roles";
+import { WRITE_ROLES, MODIFICA_SCHEDA_ROLES, RITIRI_CREATE_ROLES, type Role } from "@/lib/roles";
 import BadgeStato from "./BadgeStato";
 import CopertinaTooltip, { type TooltipState } from "./CopertinaTooltip";
 import FormModificaRitiro from "./FormModificaRitiro";
@@ -163,6 +165,9 @@ export default function TabellaRitiri({
 }) {
   const canWrite = userRole === "admin" || userRole === "operatore" || userRole === "logistica";
   const canDelete = !!userRole && WRITE_ROLES.includes(userRole);
+  // Uscite e rientri parziali: chi gestisce Ritiri o chi muove il giro dalla scheda
+  const canRegistro = !!userRole && (WRITE_ROLES.includes(userRole) || MODIFICA_SCHEDA_ROLES.includes(userRole));
+  const [registroDi, setRegistroDi] = useState<Ritiro | null>(null);
   // Creazione di un nuovo Ritiro/Consegna — RITIRI_CREATE_ROLES, NON canWrite: operatore può
   // correggere/aggiornare un Ritiro esistente ma non crearne uno nuovo (deciso con l'utente 2026-08-13).
   const canCreate = !!userRole && RITIRI_CREATE_ROLES.includes(userRole);
@@ -246,6 +251,7 @@ export default function TabellaRitiri({
   }
 
   async function doStatoChange(id: string, nuovoStato: string, newDataTrasporto?: string) {
+    if (nuovoStato === "Fatto" && !(await confermaSeManca({ ritiroIds: [id] }, "Segnare comunque il rientro a saldo?"))) return;
     const vecchioStato = ritiri.find((r) => r.id === id)?.stato ?? "";
     const vecchiaData = ritiri.find((r) => r.id === id)?.dataTrasporto ?? null;
     setRitiri((prev) => prev.map((r) => (r.id === id ? { ...r, stato: nuovoStato, ...(newDataTrasporto !== undefined ? { dataTrasporto: newDataTrasporto } : {}) } : r)));
@@ -310,6 +316,7 @@ export default function TabellaRitiri({
   async function fattoDalFornitore(r: Ritiro) {
     const cosa = r.tipoMovimento === "Consegna" ? "è venuto a prendere il materiale" : "ha portato il materiale";
     if (!confirm(`Il fornitore ${cosa}?\n\n${r.causale}\n\nIl movimento passa in Fatto, segnato come trasporto del fornitore.`)) return;
+    if (!(await confermaSeManca({ ritiroIds: [r.id] }, "Segnare comunque il rientro a saldo?"))) return;
     setLoadingIds((prev) => new Set(prev).add(r.id));
     try {
       const res = await fetch(`/api/ritiri/${r.id}`, {
@@ -654,6 +661,13 @@ export default function TabellaRitiri({
             </button>
           )}
           <div className="ml-auto flex items-center gap-1.5">
+            {canRegistro && r.giroId && (
+              <button type="button" onClick={() => setRegistroDi(r)} title="Uscite e rientri parziali del giro"
+                className="font-semibold px-2.5 py-1 rounded whitespace-nowrap transition-colors hover:opacity-80"
+                style={{ color: "#92400E", background: "#FEF3C7", fontSize: "0.75rem", borderRadius: "var(--radius-badge)" }}>
+                {r.stato === "Fatto" ? "Registro" : "Parziale"}
+              </button>
+            )}
             <a
               href={`/api/ritiri/${r.id}/etichetta`}
               target="_blank"
@@ -1089,6 +1103,13 @@ export default function TabellaRitiri({
                             </div>
                           )}
                           <div className="flex items-center gap-2">
+                            {canRegistro && r.giroId && (
+                              <button type="button" onClick={() => setRegistroDi(r)} title="Uscite e rientri parziali del giro"
+                                className="font-semibold px-2.5 py-1 rounded whitespace-nowrap transition-colors hover:opacity-80"
+                                style={{ color: "#92400E", background: "#FEF3C7", fontSize: "0.75rem", borderRadius: "var(--radius-badge)" }}>
+                                {r.stato === "Fatto" ? "Registro" : "Parziale"}
+                              </button>
+                            )}
                             <a
                               href={`/api/ritiri/${r.id}/etichetta`}
                               target="_blank"
@@ -1355,6 +1376,13 @@ export default function TabellaRitiri({
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
+                            {canRegistro && r.giroId && (
+                              <button type="button" onClick={() => setRegistroDi(r)} title="Uscite e rientri parziali del giro"
+                                className="font-semibold px-2.5 py-1 rounded whitespace-nowrap transition-colors hover:opacity-80"
+                                style={{ color: "#92400E", background: "#FEF3C7", fontSize: "0.75rem", borderRadius: "var(--radius-badge)" }}>
+                                {r.stato === "Fatto" ? "Registro" : "Parziale"}
+                              </button>
+                            )}
                             <a
                               href={`/api/ritiri/${r.id}/etichetta`}
                               target="_blank"
@@ -1524,6 +1552,9 @@ export default function TabellaRitiri({
           onClose={() => setCreando(false)}
           onCreated={handleCreated}
         />
+      )}
+      {registroDi && (
+        <RiquadroRegistroGiro movimento={registroDi} canEdit={canRegistro} onCambiato={handleRefresh} onClose={() => setRegistroDi(null)} />
       )}
       {editing && (
         <FormModificaRitiro

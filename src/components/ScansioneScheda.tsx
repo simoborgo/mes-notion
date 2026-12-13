@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Tastierino, STORAGE_KEY, type OperatoreLoggato } from "./OperatoreTablet";
-import { leggiMovimentiAperti, chiudiMovimenti, segnalaVerifica, titoloConferma, rigaMovimento, type AzioneGiro, type MovimentoAperto } from "@/lib/movimentiGiroClient";
+import { leggiMovimentiAperti, chiudiMovimenti, segnalaVerifica, confermaSeManca, titoloConferma, rigaMovimento, type AzioneGiro, type MovimentoAperto } from "@/lib/movimentiGiroClient";
 
 export interface GiroScansione {
   id: string;
@@ -102,6 +102,7 @@ const AZIONI: AzioneScheda[] = [
 // vengono proposti per la chiusura con un passo di conferma a schermo.
 async function segnaGiro(azione: "uscita" | "rientro", { scheda, operatore, aggiornaGiro, segnala, proponiChiusura }: ContestoAzione) {
   const giro = scheda.giro!;
+  if (azione === "rientro" && !(await confermaSeManca({ schedaIds: [scheda.id] }, "Segnare comunque il rientro a saldo?"))) return;
   const aperti = await leggiMovimentiAperti(scheda.id, giro.id, azione, operatore!.token);
   const res = await fetch(`/api/schede/${scheda.id}/giri/${giro.id}/movimento`, {
     method: "POST",

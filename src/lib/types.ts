@@ -21,6 +21,8 @@ export interface Scheda {
   allegati: { id: string; name: string; url: string }[];
   produzioneEsterna: boolean;
   statoProdEsterna: string;
+  parteInSede: boolean; // rientro parziale in sospeso su un giro
+  uscitaParziale: boolean; // materiale non ancora tutto uscito
   fornitore: string;
   fornitoreId: string | null;
   ordineFornitore: string;
@@ -778,6 +780,40 @@ export interface Giro {
   dataRientroEffettiva: string | null;
   note: string;
   foto: { id: string; name: string; url: string }[];
+  registro: PassaggioGiro[];
+  // Cosa manca oggi (null = niente in sospeso)
+  mancaUscita: string | null;
+  mancaRientro: string | null;
+}
+
+// Riga del registro di un giro: uscita o rientro, parziale o a saldo, a parole e foto.
+export interface NuovoPassaggioInput {
+  tipo: "uscita" | "rientro";
+  saldo: boolean;
+  testo: string;
+  manca: string;
+  previsto: string | null;
+}
+
+export interface ModificaPassaggioInput {
+  saldo: boolean;
+  testo: string;
+  manca: string;
+  previsto: string | null;
+  fotoDaEliminare: string[];
+}
+
+export interface PassaggioGiro extends NuovoPassaggioInput {
+  id: string;
+  data: string;
+  autore: string;
+  foto: { id: string; name: string; url: string }[];
+}
+
+export interface MancanteScheda {
+  nome: string;
+  mancaUscita: string | null;
+  mancaRientro: string | null;
 }
 
 export interface GiroInput {

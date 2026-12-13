@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect, useTransition, Fragment } from "react";
+import { confermaSeManca } from "@/lib/movimentiGiroClient";
+import BadgeParziale from "./BadgeParziale";
 import { useRouter } from "next/navigation";
 import type { Scheda, Commessa } from "@/lib/types";
 import type { Role } from "@/lib/roles";
@@ -212,6 +214,7 @@ export default function TabellaSchede({ schede: initial, sottoschede = [], comme
   const [completandoId, setCompletandoId] = useState<string | null>(null);
   async function handleCompletaSottoschede(s: Scheda, aperte: number) {
     if (!confirm(`Segnare come "Completato" le ${aperte} sottoschede ancora aperte di ${s.odp || s.numeroScheda}?`)) return;
+    if (!(await confermaSeManca({ schedaIds: [s.id], figlie: true }, "Completare comunque?"))) return;
     setCompletandoId(s.id);
     try {
       const res = await fetch(`/api/schede/${s.id}/completa-sottoschede`, { method: "POST" });
@@ -723,6 +726,7 @@ export default function TabellaSchede({ schede: initial, sottoschede = [], comme
                     <td className="px-4 py-3 text-xs text-right tabular-nums">{s.quantita ?? "—"}</td>
                     <td className="px-4 py-3">
                       <BadgeStato stato={s.statoProduzione} />
+                      <div className="flex gap-1 flex-wrap mt-1 empty:hidden"><BadgeParziale scheda={s} /></div>
                       {s.faseCorrente && (
                         <div className="text-xs mt-1" style={{ color: "var(--color-grey-mid)" }}>({s.faseCorrente})</div>
                       )}
@@ -799,6 +803,7 @@ export default function TabellaSchede({ schede: initial, sottoschede = [], comme
                         <td className="px-4 py-2 text-xs text-right tabular-nums">{f.quantita ?? "—"}</td>
                         <td className="px-4 py-2">
                           <BadgeStato stato={f.statoProduzione} />
+                          <div className="flex gap-1 flex-wrap mt-1 empty:hidden"><BadgeParziale scheda={f} /></div>
                           {f.faseCorrente && (
                             <div className="text-xs mt-0.5" style={{ color: "var(--color-grey-mid)" }}>({f.faseCorrente})</div>
                           )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, useMemo, Fragment } from "react";
+import { confermaSeManca } from "@/lib/movimentiGiroClient";
 import { useRouter } from "next/navigation";
 
 // ── Tipi ─────────────────────────────────────────────────────────────────────
@@ -655,6 +656,7 @@ export default function SpedizioneVerifica({ userName, userRole, odpList: initia
   // Bottone "Completato e messo in cassa" — chiude il ciclo Verificato -> Completato. Solo il
   // flip di stato: l'organizzazione fisica in casse avviene dopo, nella Packing List (/casse).
   async function segnaCompletato(pageId: string) {
+    if (!(await confermaSeManca({ schedaIds: [pageId], figlie: true }, "Completare comunque?"))) return;
     setSegnandoCompletato(pageId);
     try {
       const r = await fetch(`/api/schede/${pageId}/completa`, { method: "POST" });

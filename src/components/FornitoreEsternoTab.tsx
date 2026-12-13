@@ -4,9 +4,11 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Giro, NuovoGiroInput, Ritiro, Scheda, TrasportoMovimento } from "@/lib/types";
 import { STATI_GIRO } from "@/lib/types";
 import { MODIFICA_SCHEDA_ROLES, RITIRI_CREATE_ROLES, WRITE_ROLES, type Role } from "@/lib/roles";
-import { leggiMovimentiAperti, testoConferma, chiudiMovimenti, segnalaVerifica, proponiStatoScheda } from "@/lib/movimentiGiroClient";
+import { leggiMovimentiAperti, testoConferma, chiudiMovimenti, segnalaVerifica, proponiStatoScheda, confermaSeManca } from "@/lib/movimentiGiroClient";
 import BadgeStato from "./BadgeStato";
 import FormNuovoRitiro from "./FormNuovoRitiro";
+import RegistroGiro from "./RegistroGiro";
+import BadgeParziale from "./BadgeParziale";
 
 interface Fornitore { id: string; nome: string }
 
@@ -183,6 +185,7 @@ export default function FornitoreEsternoTab({ scheda, userRole, onSchedaAggiorna
   async function fattoDalFornitore(r: Ritiro) {
     const cosa = r.tipoMovimento === "Consegna" ? "è venuto a prendere il materiale" : "ha portato il materiale";
     if (!confirm(`Il fornitore ${cosa}?\n\n${r.causale}\n\nIl movimento passa in Fatto, segnato come trasporto del fornitore.`)) return;
+    if (!(await confermaSeManca({ ritiroIds: [r.id] }, "Segnare comunque il rientro a saldo?"))) return;
     await esegui(() => fetch(`/api/ritiri/${r.id}`, { method: "PATCH", headers: json, body: JSON.stringify({ stato: "Fatto", trasporto: "Fornitore" }) }), r.giroId);
     // La logica "Fatto → giro" gira in background sul server: si rilegge dopo un attimo per vedere il giro aggiornato.
     setTimeout(() => { void carica(r.giroId).then(aggiornaScheda).catch(() => {}); }, 1200);
@@ -190,6 +193,7 @@ export default function FornitoreEsternoTab({ scheda, userRole, onSchedaAggiorna
   const salva = async () => {
     if (!giroSel) return;
     const statoNuovo = form.stato !== giroSel.stato ? form.stato : null;
+    if (statoNuovo === "Rientrato" && !(await confermaSeManca({ schedaIds: [scheda.id] }, "Segnare comunque il rientro a saldo?"))) return;
     const ok = await esegui(() => fetch(`/api/schede/${scheda.id}/giri/${giroSel.id}`, { method: "PATCH", headers: json, body: JSON.stringify(form) }), giroSel.id);
     if (!ok) return;
     if (statoNuovo === "In Lavorazione") await proponiStato("uscita");
@@ -207,6 +211,7 @@ export default function FornitoreEsternoTab({ scheda, userRole, onSchedaAggiorna
   const segnaMovimento = async (tipo: "uscita" | "rientro") => {
     if (!giroSel || !confirm(`Segnare ${tipo} oggi per il giro ${giroSel.ordine}?`)) return;
     const giroId = giroSel.id;
+    if (tipo === "rientro" && !(await confermaSeManca({ schedaIds: [scheda.id] }, "Segnare comunque il rientro a saldo?"))) return;
     const aperti = await leggiMovimentiAperti(scheda.id, giroId, tipo);
     const dati = tipo === "uscita"
       ? { ...form, stato: "In Lavorazione", dataUscita: form.dataUscita || oggi() }
@@ -355,6 +360,7 @@ export default function FornitoreEsternoTab({ scheda, userRole, onSchedaAggiorna
         )}>
           Ciclo di lavorazione
         </Titolo>
+        <div className="flex gap-1.5 mb-2 empty:hidden"><BadgeParziale scheda={schedaLive} /></div>
         {showNuovoGiro && (
           <FormNuovoGiro
             ordine={giri.length + 1}
@@ -483,6 +489,9 @@ export default function FornitoreEsternoTab({ scheda, userRole, onSchedaAggiorna
               </button>
             </div>
           )}
+
+          <RegistroGiro key={giroSel.id} giro={giroSel} canEdit={canFattoDalFornitore}
+            onCambiato={async () => { await carica(giroSel.id); await aggiornaScheda(); }} />
 
           {/* Foto del giro */}
           <div>

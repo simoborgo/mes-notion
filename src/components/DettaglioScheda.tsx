@@ -13,6 +13,8 @@ import SchedaColonnaLaterale from "./SchedaColonnaLaterale";
 import type { VoceAttivita } from "@/lib/audit";
 import SchedaFasiApsTab from "./SchedaFasiApsTab";
 import FornitoreEsternoTab from "./FornitoreEsternoTab";
+import BadgeParziale from "./BadgeParziale";
+import { confermaSeManca } from "@/lib/movimentiGiroClient";
 import VerniciaturaOdpTab from "./VerniciaturaOdpTab";
 import ContatoriOreScheda from "./ContatoriOreScheda";
 import BrandLogo from "./BrandLogo";
@@ -454,6 +456,7 @@ export default function DettaglioScheda({ scheda: s, figlie = [], onClose, onRil
 
   async function handleRientro() {
     if (rientrando || rientroFatto) return;
+    if (!(await confermaSeManca({ schedaIds: [s.id] }, "Completare comunque?"))) return;
     setRientrando(true);
     setRientroError(null);
     try {
@@ -631,6 +634,7 @@ export default function DettaglioScheda({ scheda: s, figlie = [], onClose, onRil
             <div className="flex items-center gap-2 mt-2 flex-wrap">
               <span className="text-[12.1px] font-bold uppercase tracking-widest" style={{ color: "#9c9894" }}>Stato di produzione</span>
               <BadgeStato stato={s.statoProduzione} className="text-[15.4px] px-3 py-1" />
+              <BadgeParziale scheda={s} />
               {s.faseCorrente && <span className="text-[13.2px]" style={{ color: "var(--color-grey-mid)" }}>· {s.faseCorrente}</span>}
               {s.noteStato && (
                 <button

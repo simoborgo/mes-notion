@@ -17,7 +17,8 @@ const SELECT_GIRO = `
 `;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapGiro(r: any, foto: { id: string; drive_file_id: string }[]): Giro {
+function mapGiro(r: any, foto: any[], registro: any[], parziale: any): Giro {
+  const vista = (f: { id: string; drive_file_id: string }) => ({ id: f.id, name: "Foto", url: `/api/drive-file/${f.drive_file_id}` });
   return {
     id: r.id,
     schedaId: r.scheda_id,
@@ -30,17 +31,31 @@ function mapGiro(r: any, foto: { id: string; drive_file_id: string }[]): Giro {
     dataRientroPrevista: r.data_rientro_prevista ? dateToStr(r.data_rientro_prevista) : null,
     dataRientroEffettiva: r.data_rientro_effettiva ? dateToStr(r.data_rientro_effettiva) : null,
     note: r.note,
-    foto: foto.map((f) => ({ id: f.id, name: "Foto", url: `/api/drive-file/${f.drive_file_id}` })),
+    foto: foto.filter((f) => !f.registro_id).map(vista),
+    registro: registro.map((x) => ({
+      id: x.id, tipo: x.tipo, saldo: x.saldo, testo: x.testo, manca: x.manca,
+      previsto: x.previsto ? dateToStr(x.previsto) : null, data: x.creato_il.toISOString(), autore: x.autore,
+      foto: foto.filter((f) => f.registro_id === x.id).map(vista),
+    })),
+    mancaUscita: parziale?.manca_uscita ?? null,
+    mancaRientro: parziale?.manca_rientro ?? null,
   };
 }
 
 async function caricaGiri(rows: { id: string }[]): Promise<Giro[]> {
   if (rows.length === 0) return [];
-  const { rows: foto } = await pool.query(
-    `SELECT * FROM schede_giri_foto WHERE giro_id = ANY($1) ORDER BY giro_id, ordine`,
-    [rows.map((r) => r.id)],
-  );
-  return rows.map((r) => mapGiro(r, foto.filter((f) => f.giro_id === r.id)));
+  const ids = [rows.map((r) => r.id)];
+  const [foto, registro, parziali] = await Promise.all([
+    pool.query(`SELECT * FROM schede_giri_foto WHERE giro_id = ANY($1) ORDER BY giro_id, ordine`, ids),
+    pool.query(`SELECT * FROM schede_giri_registro WHERE giro_id = ANY($1) ORDER BY giro_id, creato_il`, ids),
+    pool.query(`SELECT * FROM schede_giri_parziali WHERE giro_id = ANY($1)`, ids),
+  ]);
+  return rows.map((r) => mapGiro(
+    r,
+    foto.rows.filter((f) => f.giro_id === r.id),
+    registro.rows.filter((x) => x.giro_id === r.id),
+    parziali.rows.find((p) => p.giro_id === r.id),
+  ));
 }
 
 export async function getGiriByScheda(schedaId: string): Promise<Giro[]> {
@@ -63,7 +78,7 @@ export async function getGiroAttivo(schedaId: string): Promise<Giro | null> {
   return rows.length ? (await caricaGiri(rows))[0] : null;
 }
 
-async function inTransazione<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+export async function inTransazione<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -82,7 +97,7 @@ async function inTransazione<T>(fn: (client: PoolClient) => Promise<T>): Promise
 // produzione_esterna si accende solo alla creazione di un giro (`attivaEsterna`) e non viene mai
 // riabbassato qui se restano giri: molte schede storiche hanno dati esterni col flag spento e la
 // UI le tratta già come esterne guardando anche lo Stato Produzione.
-async function sincronizzaRiepilogo(client: PoolClient, schedaId: string, attivaEsterna = false): Promise<void> {
+export async function sincronizzaRiepilogo(client: PoolClient, schedaId: string, attivaEsterna = false): Promise<void> {
   const { rows } = await client.query(
     `SELECT * FROM schede_giri WHERE scheda_id = $1 ORDER BY (stato = 'Rientrato'), ordine DESC LIMIT 1`,
     [schedaId],
@@ -291,7 +306,7 @@ export async function segnaMovimentoGiro(giroId: string, azione: "uscita" | "rie
   return giro;
 }
 
-async function allineaStatoSchedaAlMovimento(schedaId: string, azione: "uscita" | "rientro"): Promise<void> {
+export async function allineaStatoSchedaAlMovimento(schedaId: string, azione: "uscita" | "rientro"): Promise<void> {
   if (azione === "uscita") {
     await pool.query(
       `UPDATE schede SET stato = 'In lavorazione Esterna', aggiornato_il = now()

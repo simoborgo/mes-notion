@@ -25,7 +25,9 @@ const SELECT = `
     c.brand_id AS brand_id,
     CASE WHEN c.id IS NOT NULL THEN c.numero_commessa || ' ' || c.cliente || ' - ' || c.localita ELSE '' END AS cliente_info,
     COALESCE(a.nome_arredo, '') AS area_label,
-    COALESCE(f.nome, '') AS fornitore_nome
+    COALESCE(f.nome, '') AS fornitore_nome,
+    EXISTS (SELECT 1 FROM schede_giri_parziali p WHERE p.scheda_id = s.id AND p.manca_rientro IS NOT NULL) AS parte_in_sede,
+    EXISTS (SELECT 1 FROM schede_giri_parziali p WHERE p.scheda_id = s.id AND p.manca_uscita IS NOT NULL) AS uscita_parziale
   FROM schede s
   LEFT JOIN commesse c ON c.id = s.commessa_id
   LEFT JOIN aree a ON a.id = s.area_id
@@ -108,6 +110,8 @@ function mapRow(r: any, allegati: Awaited<ReturnType<typeof caricaAllegati>>): S
     allegati: allegatiVari,
     produzioneEsterna: r.produzione_esterna,
     statoProdEsterna: r.stato_prod_esterna,
+    parteInSede: r.parte_in_sede,
+    uscitaParziale: r.uscita_parziale,
     fornitore: r.fornitore_nome ?? "",
     fornitoreId: r.fornitore_id,
     ordineFornitore: "",

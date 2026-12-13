@@ -2,6 +2,7 @@
 
 import ElementoOffertaSelect from "./ElementoOffertaSelect";
 import { useEffect, useRef, useState } from "react";
+import { confermaSeManca } from "@/lib/movimentiGiroClient";
 import type { Area, Commessa, Scheda, SchedaUpdate } from "@/lib/types";
 import FormArea from "./FormArea";
 import AllegatiScheda from "./AllegatiScheda";
@@ -135,6 +136,9 @@ export default function SchedaModificaInline({ scheda, economia, puoModificareId
     if (!odp) { setErrore("L'ODP non può essere vuoto."); return; }
     if (odp !== scheda.odp && !confirm(`Stai per rinominare l'ODP da "${scheda.odp}" a "${odp}". Le ore e lo storico già registrati con "${scheda.odp}" NON verranno aggiornati e resteranno collegati al vecchio codice. Continuare?`)) return;
     if ((form.commessaId ?? null) !== scheda.commessaId && !confirm("Stai per spostare questa scheda su un'altra Commessa. L'Area assegnata verrà azzerata e gli eventuali file già caricati su Drive NON verranno spostati nella cartella della nuova commessa. Continuare?")) return;
+    const chiude = (["Completato", "Materiale Pronto"].includes(form.statoProduzione ?? "") && form.statoProduzione !== scheda.statoProduzione)
+      || (form.statoProdEsterna === "Rientrato" && scheda.statoProdEsterna !== "Rientrato");
+    if (chiude && !(await confermaSeManca({ schedaIds: [scheda.id], figlie: true }, "Salvare comunque?"))) return;
     setSalvando(true);
     setErrore("");
     try {

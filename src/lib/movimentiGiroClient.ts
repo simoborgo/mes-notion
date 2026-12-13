@@ -1,4 +1,4 @@
-import type { Scheda } from "./types";
+import type { MancanteScheda, Scheda } from "./types";
 
 // Lato client della conferma "chiudi i movimenti del giro" dopo Segna uscita/rientro (QR, tab
 // Fornitore Esterno, Lavorazioni Esterne). Vedi /api/schede/[id]/giri/[giroId]/movimenti-aperti.
@@ -118,4 +118,32 @@ export async function chiudiMovimenti(schedaId: string, giroId: string, azione: 
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(out?.error ?? "Chiusura dei movimenti non riuscita");
   return Array.isArray(out.chiusi) ? out.chiusi.length : 0;
+}
+
+// Avviso prima di chiudere (scheda completata, giro rientrato, Ritiro Fatto) se un passaggio
+// parziale dice che manca ancora materiale. true = si può procedere. Se non si riesce a
+// verificare lo si dice: meglio una domanda in più che chiudere alla cieca.
+export async function confermaSeManca(
+  filtro: { schedaIds?: string[]; figlie?: boolean; ritiroIds?: string[] },
+  domanda: string,
+): Promise<boolean> {
+  const q = new URLSearchParams();
+  if (filtro.schedaIds?.length) q.set("schedaIds", filtro.schedaIds.join(","));
+  if (filtro.ritiroIds?.length) q.set("ritiroIds", filtro.ritiroIds.join(","));
+  if (filtro.figlie) q.set("figlie", "1");
+  let mancanti: MancanteScheda[];
+  try {
+    const res = await fetch(`/api/parziali?${q}`);
+    if (!res.ok) throw new Error();
+    mancanti = await res.json();
+  } catch {
+    return window.confirm(`Non riesco a verificare se manca del materiale.\n\n${domanda}`);
+  }
+  if (mancanti.length === 0) return true;
+  const elenco = mancanti.map((m) => [
+    `• ${m.nome}`,
+    m.mancaRientro ? `   ancora dal fornitore: ${m.mancaRientro}` : "",
+    m.mancaUscita ? `   non ancora uscito: ${m.mancaUscita}` : "",
+  ].filter(Boolean).join("\n")).join("\n");
+  return window.confirm(`ATTENZIONE: manca ancora materiale.\n\n${elenco}\n\n${domanda}`);
 }
