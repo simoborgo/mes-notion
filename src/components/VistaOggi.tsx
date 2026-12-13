@@ -70,17 +70,6 @@ interface SezioneDerivata {
   residuo: number;
 }
 
-// Ore totali di default per la giornata selezionata, in base al giorno della settimana: il
-// sabato ha un turno più corto e senza pausa pranzo (configurabile in Admin → Orari Turno),
-// la domenica non è un giorno lavorativo standard. Restano comunque modificabili a mano.
-function defaultTotaleGiornata(dateStr: string, oreFeriale: number, oreSabato: number): number {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const weekday = new Date(y, m - 1, d).getDay(); // 0 = domenica, 6 = sabato
-  if (weekday === 0) return 0;
-  if (weekday === 6) return oreSabato;
-  return oreFeriale;
-}
-
 function oggiStr(): string {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, "0");
@@ -124,7 +113,7 @@ function badgeResiduo(residuo: number): { label: string; bg: string; color: stri
 
 const inputCls = "rounded-lg border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300";
 
-export default function VistaOggi({ oreFeriale, oreSabato }: { oreFeriale: number; oreSabato: number }) {
+export default function VistaOggi() {
   const [data, setData] = useState(oggiStr());
   const [presenti, setPresenti] = useState<PresenteRow[]>([]);
   const [odpList, setOdpList] = useState<OdpAttivo[]>([]);
@@ -132,7 +121,9 @@ export default function VistaOggi({ oreFeriale, oreSabato }: { oreFeriale: numbe
   const [warning, setWarning] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [selezionati, setSelezionati] = useState<Set<string>>(new Set());
-  const [totaleGiornata, setTotaleGiornata] = useState(() => defaultTotaleGiornata(oggiStr(), oreFeriale, oreSabato));
+  const [totaleGiornata, setTotaleGiornata] = useState(0);
+  // Ore di una giornata piena alla data scelta, calcolate dal server sugli orari validi allora.
+  const [oreStandard, setOreStandard] = useState(0);
   // Persistito per data (schema_ore_giorni_chiusi.sql) — a differenza di totaleGiornata, che
   // resta solo client-side e si perde al refresh, questo flag va ricaricato ad ogni cambio data
   // e forza totaleGiornata a 0h finché non viene tolto, anche riaprendo la pagina.
@@ -158,22 +149,21 @@ export default function VistaOggi({ oreFeriale, oreSabato }: { oreFeriale: numbe
       if (mostraLoading) {
         const chiuso = !!json.giornoChiuso;
         setGiornoChiuso(chiuso);
-        setTotaleGiornata(chiuso ? 0 : defaultTotaleGiornata(dataStr, oreFeriale, oreSabato));
+        setOreStandard(json.oreStandard);
+        setTotaleGiornata(chiuso ? 0 : json.oreStandard);
       }
     } catch (e) {
       setErrore(e instanceof Error ? e.message : "Errore caricamento");
     } finally {
       if (mostraLoading) setLoading(false);
     }
-  }, [oreFeriale, oreSabato]);
+  }, []);
 
-  // Default ottimistico immediato (giorno feriale/sabato) mentre la fetch è in corso — se il
-  // giorno risulta chiuso, caricaPresenti lo corregge a 0h appena arriva la risposta.
-  useEffect(() => { caricaPresenti(data); setSelezionati(new Set()); setTotaleGiornata(defaultTotaleGiornata(data, oreFeriale, oreSabato)); setGiornoChiuso(false); }, [data, caricaPresenti, oreFeriale, oreSabato]);
+  useEffect(() => { caricaPresenti(data); setSelezionati(new Set()); setGiornoChiuso(false); }, [data, caricaPresenti]);
 
   async function toggleGiornoChiuso(chiuso: boolean) {
     setGiornoChiuso(chiuso);
-    setTotaleGiornata(chiuso ? 0 : defaultTotaleGiornata(data, oreFeriale, oreSabato));
+    setTotaleGiornata(chiuso ? 0 : oreStandard);
     try {
       const res = await fetch("/api/ore/giorno-chiuso", {
         method: "POST",
@@ -184,7 +174,7 @@ export default function VistaOggi({ oreFeriale, oreSabato }: { oreFeriale: numbe
     } catch (e) {
       setErrore(e instanceof Error ? e.message : "Errore salvataggio chiusura giornata");
       setGiornoChiuso(!chiuso);
-      setTotaleGiornata(!chiuso ? 0 : defaultTotaleGiornata(data, oreFeriale, oreSabato));
+      setTotaleGiornata(!chiuso ? 0 : oreStandard);
     }
   }
 

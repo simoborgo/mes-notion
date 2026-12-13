@@ -259,6 +259,28 @@ export async function impostaStatoGiro(giroId: string, stato: "In Lavorazione" |
   return getGiroById(giroId);
 }
 
+// Scheda passata a "Completato": i suoi giri "In Lavorazione" si chiudono come "Rientrato", con la
+// data di completamento se il rientro effettivo è vuoto. Gli altri stati non si toccano: il pezzo
+// potrebbe non essere mai uscito. Va chiamata solo sul passaggio di stato, non a ogni salvataggio
+// di una scheda già completata. Nessuna notifica di rientro: non è un movimento fisico.
+export async function chiudiGiriAlCompletamento(schedaIds: string[]): Promise<void> {
+  if (schedaIds.length === 0) return;
+  await inTransazione(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE schede_giri g SET stato = 'Rientrato',
+         data_rientro_effettiva = COALESCE(g.data_rientro_effettiva, s.data_produzione_effettiva),
+         aggiornato_il = now()
+       FROM schede s
+       WHERE s.id = g.scheda_id AND g.scheda_id = ANY($1) AND g.stato = 'In Lavorazione'
+       RETURNING g.scheda_id`,
+      [schedaIds],
+    );
+    for (const schedaId of new Set(rows.map((r) => r.scheda_id as string))) {
+      await sincronizzaRiepilogo(client, schedaId);
+    }
+  });
+}
+
 // Azioni da scansione QR sul giro attivo (uscita verso il fornitore / rientro in azienda). Oltre al
 // giro aggiorna lo Stato Produzione della scheda: l'uscita la porta in "In lavorazione Esterna"
 // (tranne se già chiusa o in attesa di rilavorazione), il rientro la riporta "In lavorazione" solo

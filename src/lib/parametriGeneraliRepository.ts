@@ -1,4 +1,5 @@
 import { pool } from "./db";
+import { dataOggiRoma } from "./oraLocale";
 
 // Impostazioni aziendali globali, riga singleton (id=1). Prima voce: costo orario medio della
 // manodopera interna, usato dal Previsionale per stimare le ore di un'offerta senza righe
@@ -37,13 +38,32 @@ function riga(r: Record<string, string>): OrariTurno {
   };
 }
 
-export async function getOrariTurno(): Promise<OrariTurno> {
+const COLONNE_TURNO = `turno_feriale_inizio, turno_feriale_fine, turno_feriale_pausa_inizio, turno_feriale_pausa_fine,
+  turno_sabato_inizio, turno_sabato_fine`;
+
+export type OrariTurnoStorico = OrariTurno & { validoDal: string };
+
+// Gli orari sono storicizzati (schema_orari_turno_storico.sql): ogni giornata va calcolata con
+// quelli validi in quella data, altrimenti un cambio orario riapre i giorni già chiusi.
+export async function getOrariTurno(data: string = dataOggiRoma()): Promise<OrariTurno> {
   const { rows } = await pool.query(
-    `SELECT turno_feriale_inizio, turno_feriale_fine, turno_feriale_pausa_inizio, turno_feriale_pausa_fine,
-            turno_sabato_inizio, turno_sabato_fine
-     FROM parametri_generali WHERE id = 1`
+    `SELECT ${COLONNE_TURNO} FROM orari_turno_storico WHERE valido_dal <= $1 ORDER BY valido_dal DESC LIMIT 1`,
+    [data]
   );
   return riga(rows[0]);
+}
+
+// Dal più recente al più vecchio — per chi deve risolvere molte date con una sola query.
+export async function getStoricoOrariTurno(): Promise<OrariTurnoStorico[]> {
+  const { rows } = await pool.query(
+    `SELECT to_char(valido_dal, 'YYYY-MM-DD') AS valido_dal, ${COLONNE_TURNO}
+     FROM orari_turno_storico ORDER BY valido_dal DESC`
+  );
+  return rows.map((r) => ({ validoDal: r.valido_dal, ...riga(r) }));
+}
+
+export function orariValidiIl(storico: OrariTurnoStorico[], data: string): OrariTurno {
+  return storico.find((o) => o.validoDal <= data) ?? storico[storico.length - 1];
 }
 
 function minutiDa(hhmm: string): number {
@@ -61,17 +81,19 @@ export function calcolaOreStandard(orari: OrariTurno): { oreFeriale: number; ore
   return { oreFeriale, oreSabato };
 }
 
-export async function aggiornaOrariTurno(valori: OrariTurno): Promise<OrariTurno> {
+// Stessa data = correzione della riga esistente.
+export async function aggiornaOrariTurno(valori: OrariTurno, validoDal: string): Promise<OrariTurno> {
   const { rows } = await pool.query(
-    `UPDATE parametri_generali SET
-       turno_feriale_inizio = $1, turno_feriale_fine = $2,
-       turno_feriale_pausa_inizio = $3, turno_feriale_pausa_fine = $4,
-       turno_sabato_inizio = $5, turno_sabato_fine = $6,
+    `INSERT INTO orari_turno_storico (valido_dal, ${COLONNE_TURNO})
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (valido_dal) DO UPDATE SET
+       turno_feriale_inizio = $2, turno_feriale_fine = $3,
+       turno_feriale_pausa_inizio = $4, turno_feriale_pausa_fine = $5,
+       turno_sabato_inizio = $6, turno_sabato_fine = $7,
        aggiornato_il = now()
-     WHERE id = 1
-     RETURNING turno_feriale_inizio, turno_feriale_fine, turno_feriale_pausa_inizio, turno_feriale_pausa_fine,
-               turno_sabato_inizio, turno_sabato_fine`,
+     RETURNING ${COLONNE_TURNO}`,
     [
+      validoDal,
       valori.turnoFerialeInizio, valori.turnoFerialeFine,
       valori.turnoFerialePausaInizio, valori.turnoFerialePausaFine,
       valori.turnoSabatoInizio, valori.turnoSabatoFine,

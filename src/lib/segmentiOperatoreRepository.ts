@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import { pool } from "./db";
 import { impostaOreRegistrateTablet, eliminaOreRegistrateTablet } from "./oreRepository";
 import { aggiornaStandardRepartoPerOdp } from "./standardRepartoRepository";
-import { getOrariTurno } from "./parametriGeneraliRepository";
+import { getOrariTurno, getStoricoOrariTurno, orariValidiIl, type OrariTurnoStorico } from "./parametriGeneraliRepository";
 import { oreNetteSottraendoPausa } from "./oraLocale";
 import { ripartisciGiornata, quotaRifacimento } from "./oreStep";
 import { logOperation } from "./audit";
@@ -131,7 +131,7 @@ interface DatiOperatore {
 // l'orario nominale di inizio turno — altrimenti i minuti fra l'inizio turno e il tap sul tablet
 // andrebbero persi anche quando non c'è nulla da chiedere all'operatore.
 export async function apriSegmento(op: DatiOperatore, odp: string, rif: boolean, iniziatoAlle?: Date): Promise<{ segmento: Segmento; odpChiuso: string | null }> {
-  const orari = await getOrariTurno();
+  const storicoOrari = await getStoricoOrariTurno();
   const client = await pool.connect();
   let esito: { odpChiuso: string | null; odpModificati: string[]; anomalia: AnomaliaRegistrazione | null };
   // Diagnostica temporanea, vedi commento in chiudiSegmentoInterno — utile per capire se due
@@ -139,7 +139,7 @@ export async function apriSegmento(op: DatiOperatore, odp: string, rif: boolean,
   console.log(`[ore-segmenti] apriSegmento INIZIO matricola=${op.matricola} nuovoOdp=${odp} t=${new Date().toISOString()}`);
   try {
     await client.query("BEGIN");
-    esito = await chiudiSegmentoInterno(client, op, orari);
+    esito = await chiudiSegmentoInterno(client, op, storicoOrari);
     const oggi = formatData(new Date());
     const { rows } = await client.query(
       `INSERT INTO ore_segmenti_odp (matricola, data, odp, rif, iniziato_alle) VALUES ($1, $2, $3, $4, COALESCE($5, now())) RETURNING *`,
@@ -165,11 +165,11 @@ export async function apriSegmento(op: DatiOperatore, odp: string, rif: boolean,
 // dimenticato l'unica stima ragionevole è "se n'è andato all'orario previsto", non l'istante
 // (spesso molto più tardo) in cui il job schedulato è passato a controllare.
 export async function chiudiSegmentoCorrente(op: DatiOperatore, chiusoAlle?: Date): Promise<void> {
-  const orari = await getOrariTurno();
+  const storicoOrari = await getStoricoOrariTurno();
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const esito = await chiudiSegmentoInterno(client, op, orari, chiusoAlle);
+    const esito = await chiudiSegmentoInterno(client, op, storicoOrari, chiusoAlle);
     await client.query("COMMIT");
     for (const o of esito.odpModificati) void aggiornaStandardRepartoPerOdp(o);
     if (esito.anomalia) void segnalaAnomaliaRegistrazione(esito.anomalia);
@@ -187,7 +187,7 @@ export async function chiudiSegmentoCorrente(op: DatiOperatore, chiusoAlle?: Dat
 // ricalcolo partirebbe su una connessione separata prima che le ore appena scritte siano visibili.
 async function chiudiSegmentoInterno(
   client: PoolClient, op: DatiOperatore,
-  orari: { turnoFerialePausaInizio: string; turnoFerialePausaFine: string },
+  storicoOrari: OrariTurnoStorico[],
   chiusoAlle?: Date
 ): Promise<{ odpChiuso: string | null; odpModificati: string[]; anomalia: AnomaliaRegistrazione | null }> {
   const { rows } = await client.query(
@@ -203,7 +203,7 @@ async function chiudiSegmentoInterno(
   // va segnalato in base al tempo orologio realmente trascorso, non a quello "contabile".
   const oreEsatte = (chiusura.getTime() - iniziatoAlle.getTime()) / 3_600_000;
   const anomalo = oreEsatte > SOGLIA_ANOMALIA_ORE;
-  const oreNette = oreNetteSottraendoPausa(iniziatoAlle, chiusura, dataSegmento, orari);
+  const oreNette = oreNetteSottraendoPausa(iniziatoAlle, chiusura, dataSegmento, orariValidiIl(storicoOrari, dataSegmento));
   const oreSegmento = Math.min(oreNette, SOGLIA_ANOMALIA_ORE); // valore "contabile" (netto pausa, capped), non ancora arrotondato
 
   // Diagnostica temporanea (indagine 2026-08-31: alcune chiusure ravvicinate non producevano
@@ -304,7 +304,7 @@ async function ricalcolaGiornataTablet(client: PoolClient, op: DatiOperatore, da
 // importa) trovano ON CONFLICT DO NOTHING: niente riga in più, niente doppio conteggio in
 // ore_registrate — si ritorna semplicemente il segmento-buco già scritto dal primo tentativo.
 export async function registraSegmentoRetroattivo(op: DatiOperatore, odp: string, iniziatoAlle: Date, chiusoAlle: Date): Promise<Segmento> {
-  const orari = await getOrariTurno();
+  const orari = await getOrariTurno(formatData(iniziatoAlle));
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPresentiPerData } from "@/lib/oreRepository";
+import { getOrariTurno, calcolaOreStandard } from "@/lib/parametriGeneraliRepository";
+import { giornoSettimanaDataStr } from "@/lib/oraLocale";
 import { isGiornoChiuso } from "@/lib/giorniChiusiRepository";
 import { getSessionFromRequest, RILEVAMENTO_ORE_ROLES } from "@/lib/auth";
 
@@ -16,11 +18,16 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const [{ presenti, warningPermessi }, giornoChiuso] = await Promise.all([
+    const [{ presenti, warningPermessi }, giornoChiuso, orariTurno] = await Promise.all([
       getPresentiPerData(data),
       isGiornoChiuso(data),
+      getOrariTurno(data),
     ]);
-    return NextResponse.json({ presenti, warningPermessi, giornoChiuso });
+    // Ore di una giornata piena secondo gli orari validi in quella data (domenica: 0).
+    const { oreFeriale, oreSabato } = calcolaOreStandard(orariTurno);
+    const weekday = giornoSettimanaDataStr(data);
+    const oreStandard = weekday === 0 ? 0 : weekday === 6 ? oreSabato : oreFeriale;
+    return NextResponse.json({ presenti, warningPermessi, giornoChiuso, oreStandard });
   } catch (e) {
     console.error("[ore/presenti]", e);
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });

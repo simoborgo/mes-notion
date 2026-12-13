@@ -6,7 +6,7 @@ import { STATI_CHIUSI_ODP } from "./types";
 import { codiciSpecialiPerCommessa, ODP_SPECIALI } from "./attivitaSpecialiCommessa";
 import { getCommesse, getCommessaFolderId, setCommessaFolderId } from "./commesseRepository";
 import { generaFasiPerScheda } from "./schedeFasiRepository";
-import { applicaDatiEsterniAlGiroAttivo, impostaStatoGiro } from "./giriRepository";
+import { applicaDatiEsterniAlGiroAttivo, chiudiGiriAlCompletamento, impostaStatoGiro } from "./giriRepository";
 import { ricalcolaPiano } from "./apsSchedulerRepository";
 import {
   getOrCreateCommessaFolder, getOrCreateSchedaFolder, getOrCreateAllegatiFolder,
@@ -391,10 +391,12 @@ export async function updateScheda(id: string, data: SchedaUpdate): Promise<Sche
   //    qualunque di una scheda già completata non deve spostarla;
   //  - esce da "Completato" (riapertura/rilavorazione): azzerata;
   //  - altrimenti non si tocca.
+  let diventaCompletata = false;
   if (data.statoProduzione !== undefined || data.dataProduzioneEffettiva !== undefined) {
     const { rows: curRows } = await pool.query(`SELECT stato, data_produzione_effettiva FROM schede WHERE id = $1`, [id]);
     const cur = curRows[0];
     if (cur) {
+      diventaCompletata = data.statoProduzione === "Completato" && cur.stato !== "Completato";
       const statoFinale = data.statoProduzione ?? cur.stato;
       let effettiva: string | null | undefined;
       if (statoFinale === "Completato") {
@@ -458,6 +460,7 @@ export async function updateScheda(id: string, data: SchedaUpdate): Promise<Sche
     fornitoreId: data.fornitoreId, statoProdEsterna: data.statoProdEsterna, dataUscitaMateriale: data.dataUscitaMateriale,
     dataRientroPrevista: data.dataRientroPrevista, dataRientroEffettiva: data.dataRientroEffettiva,
   });
+  if (diventaCompletata) await chiudiGiriAlCompletamento([id]);
   const scheda = await getSchedaById(id);
   // Solo se questa chiamata ha toccato codice_articolo — non ha senso riverificare a ogni
   // modifica (es. una nota), generaFasiPerScheda è comunque idempotente da sola.
@@ -472,6 +475,7 @@ export async function updateSchedaStato(id: string, stato: string): Promise<void
   // Data produzione effettiva: al primo passaggio a "Completato" si imposta a oggi (una data già
   // presente, magari corretta a mano, non si sposta); uscendo da "Completato" si azzera. Nel SET
   // `stato` è ancora il valore precedente all'UPDATE.
+  const { rows: prima } = await pool.query(`SELECT stato FROM schede WHERE id = $1`, [id]);
   await pool.query(
     `UPDATE schede SET
        data_produzione_effettiva = CASE
@@ -482,6 +486,7 @@ export async function updateSchedaStato(id: string, stato: string): Promise<void
      WHERE id = $2`,
     [stato, id, dataOggiRoma()],
   );
+  if (stato === "Completato" && prima[0]?.stato !== "Completato") await chiudiGiriAlCompletamento([id]);
 }
 
 // Bottone admin "Completa tutte le sottoschede" — chiude in blocco le sottoschede/rilavorazioni
@@ -494,7 +499,9 @@ export async function completaSottoschedeAperte(parentId: string): Promise<strin
      RETURNING id`,
     [parentId, dataOggiRoma()],
   );
-  return rows.map((r) => r.id);
+  const ids = rows.map((r) => r.id as string);
+  await chiudiGiriAlCompletamento(ids);
+  return ids;
 }
 
 // Stati che un movimento Fatto in Ritiri e Consegne non deve sovrascrivere.

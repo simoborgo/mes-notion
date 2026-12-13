@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOrariTurno, aggiornaOrariTurno, OrariTurno } from "@/lib/parametriGeneraliRepository";
+import { getOrariTurno, getStoricoOrariTurno, aggiornaOrariTurno, OrariTurno } from "@/lib/parametriGeneraliRepository";
 import { getSessionFromRequest, ORARI_TURNO_ROLES } from "@/lib/auth";
 import { logOperation } from "@/lib/audit";
 
@@ -46,10 +46,14 @@ export async function PATCH(req: NextRequest) {
   if (!valori) {
     return NextResponse.json({ error: "Orari non validi (formato HH:MM, inizio < pausa < fine)" }, { status: 400 });
   }
+  const { validoDal } = body;
+  if (typeof validoDal !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(validoDal)) {
+    return NextResponse.json({ error: "Data \"Valido dal\" mancante o non valida" }, { status: 400 });
+  }
   try {
-    const orari = await aggiornaOrariTurno(valori);
-    void logOperation(session.name, "UPDATE", "parametri_generali", "orari_turno", { ...valori });
-    return NextResponse.json(orari);
+    const orari = await aggiornaOrariTurno(valori, validoDal);
+    void logOperation(session.name, "UPDATE", "parametri_generali", "orari_turno", { ...valori, validoDal });
+    return NextResponse.json({ orari, storico: await getStoricoOrariTurno() });
   } catch (e) {
     console.error("[admin/orari-turno PATCH]", e);
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });

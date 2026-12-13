@@ -6,7 +6,7 @@ import { getTuttiOperatori } from "@/lib/operatoriRepository";
 import { getOreLavoratePerGiornoPeriodo } from "@/lib/oreRepository";
 import { giornoLavorativo } from "@/lib/calendarioLavorativo";
 import { getAssenzeManualiPeriodo } from "@/lib/assenzeRepository";
-import { getOrariTurno, calcolaOreStandard } from "@/lib/parametriGeneraliRepository";
+import { getStoricoOrariTurno, orariValidiIl, calcolaOreStandard } from "@/lib/parametriGeneraliRepository";
 import { getSessionFromRequest, RILEVAMENTO_ORE_ROLES } from "@/lib/auth";
 
 function esc(s: string) {
@@ -69,11 +69,11 @@ export async function GET(req: NextRequest) {
     const da = giorni[0].data;
     const a = giorni[giorni.length - 1].data;
 
-    const [tuttiOperatori, oreGiornaliere, assenze, orariTurno] = await Promise.all([
+    const [tuttiOperatori, oreGiornaliere, assenze, storicoOrari] = await Promise.all([
       getTuttiOperatori(),
       getOreLavoratePerGiornoPeriodo(da, a),
       getAssenzeManualiPeriodo(da, a),
-      getOrariTurno(),
+      getStoricoOrariTurno(),
     ]);
 
     // Un esterno non più in forza che ha lavorato durante il mese richiesto non deve sparire dal
@@ -93,9 +93,10 @@ export async function GET(req: NextRequest) {
     const orePerMatricolaGiorno = new Map(oreGiornaliere.map(r => [`${r.matricola}|${r.data}`, r]));
     // Assenza da indicare con "A": giornata intera, oppure permesso che copre tutto l'orario
     // (stessa regola di presenze-giornaliere). Un permesso parziale non è un giorno di assenza.
-    const { oreFeriale } = calcolaOreStandard(orariTurno);
     const giorniAssenza = new Set(
-      assenze.filter(x => x.ore == null || x.ore >= oreFeriale).map(x => `${x.matricola}|${x.data}`)
+      assenze
+        .filter(x => x.ore == null || x.ore >= calcolaOreStandard(orariValidiIl(storicoOrari, x.data)).oreFeriale)
+        .map(x => `${x.matricola}|${x.data}`)
     );
 
     // Griglia calendario Lunedì-Domenica: celle vuote per completare la prima e l'ultima settimana.

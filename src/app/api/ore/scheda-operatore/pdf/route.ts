@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Parametro data mancante o non valido (YYYY-MM-DD)" }, { status: 400 });
     }
 
-    const [{ presenti }, orariTurno] = await Promise.all([getPresentiPerData(data), getOrariTurno()]);
+    const [{ presenti }, orariTurno] = await Promise.all([getPresentiPerData(data), getOrariTurno(data)]);
 
     const [y, m, d] = data.split("-").map(Number);
     const weekday = new Date(y, m - 1, d).getDay();

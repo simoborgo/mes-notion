@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { OrariTurno } from "@/lib/parametriGeneraliRepository";
+import type { OrariTurno, OrariTurnoStorico } from "@/lib/parametriGeneraliRepository";
 
 const inputCls = "rounded-lg border px-2 py-1.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 w-28";
 
@@ -14,8 +14,14 @@ function Campo({ label, value, onChange }: { label: string; value: string; onCha
   );
 }
 
-export default function OrariTurnoForm({ orariIniziali }: { orariIniziali: OrariTurno }) {
+const dataIt = (d: string) => d.split("-").reverse().join("/");
+
+export default function OrariTurnoForm({ orariIniziali, storicoIniziale, oggi }: {
+  orariIniziali: OrariTurno; storicoIniziale: OrariTurnoStorico[]; oggi: string;
+}) {
   const [orari, setOrari] = useState(orariIniziali);
+  const [storico, setStorico] = useState(storicoIniziale);
+  const [validoDal, setValidoDal] = useState(oggi);
   const [salvando, setSalvando] = useState(false);
   const [errore, setErrore] = useState("");
   const [salvato, setSalvato] = useState(false);
@@ -33,11 +39,12 @@ export default function OrariTurnoForm({ orariIniziali }: { orariIniziali: Orari
       const res = await fetch("/api/admin/orari-turno", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orari),
+        body: JSON.stringify({ ...orari, validoDal }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? `Errore ${res.status}`);
-      setOrari(data);
+      setOrari(data.orari);
+      setStorico(data.storico);
       setSalvato(true);
     } catch (e) {
       setErrore(e instanceof Error ? e.message : "Errore salvataggio");
@@ -73,6 +80,14 @@ export default function OrariTurnoForm({ orariIniziali }: { orariIniziali: Orari
         </div>
       </div>
 
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium" style={{ color: "var(--color-black)" }}>Valido dal</span>
+        <input type="date" className={`${inputCls} !w-44`} value={validoDal} onChange={(e) => { setValidoDal(e.target.value); setSalvato(false); }} />
+        <span className="text-sm" style={{ color: "var(--color-grey-mid)" }}>
+          Le giornate precedenti a questa data restano calcolate con gli orari di allora.
+        </span>
+      </label>
+
       <div className="flex items-center gap-3">
         <button
           onClick={salva} disabled={salvando}
@@ -83,6 +98,17 @@ export default function OrariTurnoForm({ orariIniziali }: { orariIniziali: Orari
         </button>
         {salvato && <span className="text-sm font-medium" style={{ color: "#166534" }}>Salvato</span>}
         {errore && <span className="text-sm font-medium" style={{ color: "#991B1B" }}>{errore}</span>}
+      </div>
+
+      <div>
+        <h3 className="text-sm font-medium mb-2" style={{ color: "var(--color-black)" }}>Storico</h3>
+        <ul className="text-sm space-y-1" style={{ color: "var(--color-grey-mid)" }}>
+          {storico.map((o) => (
+            <li key={o.validoDal}>
+              {o.validoDal === "2000-01-01" ? "Inizio" : `Dal ${dataIt(o.validoDal)}`}: Lun–Ven {o.turnoFerialeInizio}–{o.turnoFerialeFine} (pausa {o.turnoFerialePausaInizio}–{o.turnoFerialePausaFine}), sabato {o.turnoSabatoInizio}–{o.turnoSabatoFine}
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );

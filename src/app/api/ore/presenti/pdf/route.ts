@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
     }
 
     const [{ presenti }, orariTurno, giornoChiuso] = await Promise.all([
-      getPresentiPerData(data), getOrariTurno(), isGiornoChiuso(data),
+      getPresentiPerData(data), getOrariTurno(data), isGiornoChiuso(data),
     ]);
     const { oreFeriale, oreSabato } = calcolaOreStandard(orariTurno);
     const totaleGiornata = giornoChiuso ? 0 : defaultTotaleGiornata(data, oreFeriale, oreSabato);
