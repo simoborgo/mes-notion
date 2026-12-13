@@ -7,7 +7,7 @@ import ProfiloMetallicoFormModal from "./ProfiloMetallicoFormModal";
 import ProfiloMetallicoCaricoScaricoModal from "./ProfiloMetallicoCaricoScaricoModal";
 
 type SortKey =
-  | "tipoProfilo" | "materiale" | "sezione" | "fornitore" | "unitaMisura"
+  | "tipoProfilo" | "descrizione" | "materiale" | "sezione" | "fornitore" | "unitaMisura"
   | "lunghezzaMm" | "finitura" | "clienteRiferimento" | "segnalataUsoIl" | "giacenzaAttuale";
 type SortDir = "asc" | "desc";
 
@@ -52,7 +52,7 @@ export default function MagazzinoProfiliMetalliciHome({ profili: initial }: { pr
     const base = profili
       .filter(p => !soloAttivi || p.attivo)
       .filter(p => !soloMovimentati || p.segnalataUsoIl != null)
-      .filter(p => !q || `${p.tipoProfilo ?? ""} ${p.materiale ?? ""} ${p.sezione ?? ""} ${p.fornitore ?? ""} ${p.codice ?? ""} ${p.codiceInventario ?? ""} ${p.clienteRiferimento ?? ""}`
+      .filter(p => !q || `${p.tipoProfilo ?? ""} ${p.descrizione ?? ""} ${p.materiale ?? ""} ${p.sezione ?? ""} ${p.fornitore ?? ""} ${p.codice ?? ""} ${p.codiceInventario ?? ""} ${p.clienteRiferimento ?? ""}`
         .toLowerCase().includes(q));
     return [...base].sort((a, b) => cmp(a, b, sortKey, sortDir));
   }, [profili, search, soloAttivi, soloMovimentati, sortKey, sortDir]);
@@ -67,7 +67,7 @@ export default function MagazzinoProfiliMetalliciHome({ profili: initial }: { pr
       <div className="flex items-center gap-3 flex-wrap">
         <input
           className="border rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 min-w-52"
-          placeholder="Cerca tipo, materiale, sezione, fornitore, codici…"
+          placeholder="Cerca descrizione, tipo, materiale, codici…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -111,6 +111,7 @@ export default function MagazzinoProfiliMetalliciHome({ profili: initial }: { pr
           <thead>
             <tr className="border-b text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--color-grey-mid)", background: "#faf9f7" }}>
               <Th label="Tipo" sortKey="tipoProfilo" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
+              <Th label="Descrizione" sortKey="descrizione" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Materiale" sortKey="materiale" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Sezione" sortKey="sezione" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Lungh. (mm)" sortKey="lunghezzaMm" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
@@ -125,7 +126,7 @@ export default function MagazzinoProfiliMetalliciHome({ profili: initial }: { pr
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={10} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
+                <td colSpan={11} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
                   Nessun profilo trovato
                 </td>
               </tr>
@@ -136,6 +137,7 @@ export default function MagazzinoProfiliMetalliciHome({ profili: initial }: { pr
                     {p.tipoProfilo || "—"}
                     {!p.attivo && <span className="ml-1.5 text-xs font-normal" style={{ color: "#991B1B" }}>(Obsoleto)</span>}
                   </td>
+                  <td className="px-4 py-3 min-w-64">{p.descrizione || "—"}</td>
                   <td className="px-4 py-3 text-xs" style={{ color: "var(--color-grey-mid)" }}>{p.materiale || "—"}</td>
                   <td className="px-4 py-3 font-mono text-xs">{p.sezione || "—"}</td>
                   <td className="px-4 py-3 tabular-nums text-xs">{p.lunghezzaMm ?? "—"}</td>
@@ -158,6 +160,21 @@ export default function MagazzinoProfiliMetalliciHome({ profili: initial }: { pr
                   <td className="px-4 py-3 tabular-nums">{p.giacenzaAttuale}</td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2 justify-end items-center">
+                      {p.codiceInventario ? (
+                        <a
+                          href={`/api/magazzino/profili-metallici/${p.id}/etichetta`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs underline whitespace-nowrap"
+                          style={{ color: "var(--color-primary)" }}
+                        >
+                          Etichetta
+                        </a>
+                      ) : (
+                        <span className="text-xs whitespace-nowrap cursor-help" style={{ color: "#9ca3af" }} title="Assegna un Codice Inventario da Modifica per stampare l'etichetta">
+                          Etichetta
+                        </span>
+                      )}
                       <button
                         onClick={() => setFormModale({ profilo: p })}
                         className="text-xs underline whitespace-nowrap"

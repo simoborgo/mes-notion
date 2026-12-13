@@ -15,14 +15,36 @@ export default async function MagazzinoProfiliMetalliciPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>Magazzino Profili Metallici</h1>
           <p className="text-sm mt-1" style={{ color: "var(--color-grey-mid)" }}>
             Anagrafica, giacenze, carico e scarico — nessuna soglia di riordino, solo quantità.
           </p>
         </div>
-        <div className="shrink-0 flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/api/magazzino/profili-metallici/export"
+            download
+            className="text-sm px-4 py-2 rounded-lg font-medium whitespace-nowrap border transition-colors hover:opacity-90"
+            style={{ borderColor: "#d1d5db", color: "var(--color-grey-mid)" }}
+          >
+            Esporta CSV
+          </a>
+          <Link
+            href="/magazzino/profili-metallici/scansione"
+            className="text-sm px-4 py-2 rounded-lg font-semibold whitespace-nowrap text-white transition-opacity hover:opacity-90"
+            style={{ background: "var(--color-primary)" }}
+          >
+            Scansiona
+          </Link>
+          <Link
+            href="/magazzino/profili-metallici/cerca"
+            className="text-sm px-4 py-2 rounded-lg font-medium whitespace-nowrap border transition-colors hover:opacity-90"
+            style={{ borderColor: "#d1d5db", color: "var(--color-grey-mid)" }}
+          >
+            Cerca articolo (senza QR)
+          </Link>
           <Link
             href="/magazzino/profili-metallici/inventario"
             className="text-sm px-4 py-2 rounded-lg font-semibold whitespace-nowrap border"

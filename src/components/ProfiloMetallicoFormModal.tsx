@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ProfiloMetallico, UnitaMisuraProfiloMetallico } from "@/lib/types";
+import { TIPI_PROFILO } from "@/lib/profiliMetalliciEtichette";
 
 const inputCls = "w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300";
 const inputDisabledCls = "w-full border rounded px-3 py-2 text-sm bg-gray-100 text-gray-500 cursor-not-allowed";
@@ -15,6 +16,8 @@ interface Props {
 
 export default function ProfiloMetallicoFormModal({ profilo, onClose, onSalvato }: Props) {
   const isEdit = !!profilo;
+  const codiceBloccato = !!profilo?.codiceInventario;
+  const [descrizione, setDescrizione] = useState(profilo?.descrizione ?? "");
   const [codice, setCodice] = useState(profilo?.codice ?? "");
   const [tipoProfilo, setTipoProfilo] = useState(profilo?.tipoProfilo ?? "");
   const [materiale, setMateriale] = useState(profilo?.materiale ?? "");
@@ -39,6 +42,7 @@ export default function ProfiloMetallicoFormModal({ profilo, onClose, onSalvato 
     try {
       const payload = {
         codice: codice.trim() || null,
+        descrizione: descrizione.trim() || null,
         tipoProfilo: tipoProfilo.trim() || null,
         materiale: materiale.trim() || null,
         sezione: sezione.trim() || null,
@@ -47,7 +51,7 @@ export default function ProfiloMetallicoFormModal({ profilo, onClose, onSalvato 
         colore: colore.trim() || null,
         fornitore: fornitore.trim() || null,
         codiceFornitore: codiceFornitore.trim() || null,
-        ...(isEdit ? {} : { codiceInventario: codiceInventario.trim() || null }),
+        ...(codiceBloccato ? {} : { codiceInventario: codiceInventario.trim() || null }),
         unitaMisura: unitaMisura || null,
         clienteRiferimento: clienteRiferimento.trim() || null,
         ...(isEdit ? { attivo } : {}),
@@ -80,12 +84,22 @@ export default function ProfiloMetallicoFormModal({ profilo, onClose, onSalvato 
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Tipo profilo</label>
-              <input type="text" className={inputCls} value={tipoProfilo} onChange={(e) => setTipoProfilo(e.target.value)} placeholder="Maniglia, Profilo strutturale, Guida…" />
+              <select className={inputCls} value={tipoProfilo} onChange={(e) => setTipoProfilo(e.target.value)}>
+                <option value="">—</option>
+                {/* un valore scritto a mano in precedenza resta selezionabile, non va perso al salvataggio */}
+                {tipoProfilo && !TIPI_PROFILO.includes(tipoProfilo) && <option value={tipoProfilo}>{tipoProfilo}</option>}
+                {TIPI_PROFILO.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
             </div>
             <div>
               <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Materiale</label>
               <input type="text" className={inputCls} value={materiale} onChange={(e) => setMateriale(e.target.value)} placeholder="Alluminio, Acciaio, Inox…" />
             </div>
+          </div>
+
+          <div>
+            <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Descrizione</label>
+            <input type="text" className={inputCls} value={descrizione} onChange={(e) => setDescrizione(e.target.value)} />
           </div>
 
           <div className="grid grid-cols-3 gap-4">
@@ -115,6 +129,7 @@ export default function ProfiloMetallicoFormModal({ profilo, onClose, onSalvato 
                 <option value="ML">ML</option>
                 <option value="NR">NR</option>
                 <option value="KG">KG</option>
+                <option value="MQ">MQ</option>
               </select>
             </div>
           </div>
@@ -139,14 +154,14 @@ export default function ProfiloMetallicoFormModal({ profilo, onClose, onSalvato 
               <input type="text" className={inputCls} value={codice} onChange={(e) => setCodice(e.target.value)} />
             </div>
             <div>
-              <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Cod. inventario {isEdit && <span className="normal-case font-normal">(non modificabile)</span>}</label>
+              <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Cod. inventario {codiceBloccato && <span className="normal-case font-normal">(non modificabile)</span>}</label>
               <input
                 type="text"
-                className={isEdit ? inputDisabledCls : inputCls}
+                className={codiceBloccato ? inputDisabledCls : inputCls}
                 value={codiceInventario}
                 onChange={(e) => setCodiceInventario(e.target.value)}
-                disabled={isEdit}
-                readOnly={isEdit}
+                disabled={codiceBloccato}
+                readOnly={codiceBloccato}
               />
             </div>
             <div>

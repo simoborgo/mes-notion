@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
 
     const profilo = await createProfiloMetallico({
       codice: body.codice ?? null,
+      descrizione: body.descrizione ?? null,
       tipoProfilo: body.tipoProfilo ?? null,
       materiale: body.materiale ?? null,
       sezione: body.sezione ?? null,

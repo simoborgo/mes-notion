@@ -627,11 +627,12 @@ export interface TranciatoUpdate {
   attivo?: boolean;
 }
 
-export type UnitaMisuraProfiloMetallico = "ML" | "NR" | "KG";
+export type UnitaMisuraProfiloMetallico = "ML" | "NR" | "KG" | "MQ";
 
 export interface ProfiloMetallico {
   id: string;
   codice: string | null;
+  descrizione: string | null;
   tipoProfilo: string | null; // es. Maniglia, Profilo strutturale, Guida scorrevole
   materiale: string | null; // Alluminio, Acciaio, Inox, Ottone...
   sezione: string | null; // es. "20x20mm", testo libero (non un singolo numero)
@@ -652,6 +653,7 @@ export interface ProfiloMetallico {
 
 export interface ProfiloMetallicoUpdate {
   codice?: string | null;
+  descrizione?: string | null;
   tipoProfilo?: string | null;
   materiale?: string | null;
   sezione?: string | null;

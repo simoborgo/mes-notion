@@ -7,6 +7,7 @@ function mapRow(r: any): ProfiloMetallico {
   return {
     id: r.id,
     codice: r.codice,
+    descrizione: r.descrizione,
     tipoProfilo: r.tipo_profilo,
     materiale: r.materiale,
     sezione: r.sezione,
@@ -59,8 +60,14 @@ export async function getProfiloMetallicoById(id: string): Promise<ProfiloMetall
   return mapRow(rows[0]);
 }
 
+export async function getProfiloMetallicoByCodiceInventario(codiceInventario: string): Promise<ProfiloMetallico | null> {
+  const { rows } = await pool.query(`SELECT * FROM profili_metallici WHERE codice_inventario = $1`, [codiceInventario]);
+  return rows[0] ? mapRow(rows[0]) : null;
+}
+
 export async function createProfiloMetallico(data: {
   codice?: string | null;
+  descrizione?: string | null;
   tipoProfilo?: string | null;
   materiale?: string | null;
   sezione?: string | null;
@@ -78,8 +85,8 @@ export async function createProfiloMetallico(data: {
     `INSERT INTO profili_metallici
        (codice, tipo_profilo, materiale, sezione, lunghezza_mm, finitura, colore,
         fornitore, codice_fornitore, codice_inventario, unita_misura, cliente_riferimento,
-        created_by, updated_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$13)
+        created_by, updated_by, descrizione)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$13,$14)
      RETURNING *`,
     [
       data.codice ?? null,
@@ -95,6 +102,7 @@ export async function createProfiloMetallico(data: {
       data.unitaMisura ?? null,
       data.clienteRiferimento ?? null,
       data.createdBy ?? null,
+      data.descrizione ?? null,
     ]
   );
   return mapRow(rows[0]);
@@ -107,6 +115,7 @@ export async function updateProfiloMetallico(id: string, data: ProfiloMetallicoU
 
   const campi: [keyof ProfiloMetallicoUpdate, string][] = [
     ["codice", "codice"],
+    ["descrizione", "descrizione"],
     ["tipoProfilo", "tipo_profilo"],
     ["materiale", "materiale"],
     ["sezione", "sezione"],

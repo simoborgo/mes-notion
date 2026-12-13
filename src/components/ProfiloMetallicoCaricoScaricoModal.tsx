@@ -44,7 +44,7 @@ export default function ProfiloMetallicoCaricoScaricoModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.4)" }}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 space-y-4 shadow-xl">
         <div>
-          <h2 className="text-lg font-semibold" style={{ fontFamily: "var(--font-display)" }}>{titolo} — {profilo.tipoProfilo ?? profilo.codice ?? "Profilo"}</h2>
+          <h2 className="text-lg font-semibold" style={{ fontFamily: "var(--font-display)" }}>{titolo} — {profilo.descrizione || profilo.tipoProfilo || profilo.codiceInventario || "Profilo"}</h2>
           <p className="text-xs mt-1" style={{ color: "var(--color-grey-mid)" }}>
             Giacenza attuale: {profilo.giacenzaAttuale} {profilo.unitaMisura ?? ""}
           </p>

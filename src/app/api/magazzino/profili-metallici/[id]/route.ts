@@ -23,8 +23,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params;
     const body = await req.json();
 
+    const nuovoCodice = typeof body.codiceInventario === "string" ? body.codiceInventario.trim() : "";
+    const assegnaCodice = !!nuovoCodice && !(await getProfiloMetallicoById(id)).codiceInventario;
+
     const profilo = await updateProfiloMetallico(id, {
+      ...(assegnaCodice ? { codiceInventario: nuovoCodice } : {}),
       codice: body.codice,
+      descrizione: body.descrizione,
       tipoProfilo: body.tipoProfilo,
       materiale: body.materiale,
       sezione: body.sezione,
@@ -44,6 +49,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error("[PATCH /api/magazzino/profili-metallici]", message);
+    if (message.includes("uq_profili_metallici_")) {
+      return NextResponse.json({ error: "Codice inventario già usato da un altro articolo" }, { status: 409 });
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
