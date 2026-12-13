@@ -139,7 +139,7 @@ export default function LegnoFormModal({ legno, onClose, onSalvato }: Props) {
               </select>
             </div>
             <div>
-              <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Cod. inventario {codiceBloccato && <span className="normal-case font-normal">(non modificabile)</span>}</label>
+              <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Codice OS1 {codiceBloccato && <span className="normal-case font-normal">(non modificabile)</span>}</label>
               <input
                 type="text"
                 className={codiceBloccato ? inputDisabledCls : inputCls}

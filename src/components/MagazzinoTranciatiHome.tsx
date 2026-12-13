@@ -7,7 +7,7 @@ import TranciatoFormModal from "./TranciatoFormModal";
 import TranciatoCaricoScaricoModal from "./TranciatoCaricoScaricoModal";
 
 type SortKey =
-  | "essenza" | "qualita" | "fornitore" | "unitaMisura"
+  | "codiceInventario" | "essenza" | "qualita" | "fornitore" | "unitaMisura"
   | "spessoreMm" | "larghezzaMm" | "lunghezzaMm" | "clienteRiferimento" | "segnalataUsoIl" | "giacenzaAttuale";
 type SortDir = "asc" | "desc";
 
@@ -112,6 +112,7 @@ export default function MagazzinoTranciatiHome({ tranciati: initial }: { trancia
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--color-grey-mid)", background: "#faf9f7" }}>
+              <Th label="Codice OS1" sortKey="codiceInventario" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Essenza" sortKey="essenza" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Qualità" sortKey="qualita" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="min-w-[120px]" />
               <Th label="Spess. (mm)" sortKey="spessoreMm" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
@@ -128,13 +129,14 @@ export default function MagazzinoTranciatiHome({ tranciati: initial }: { trancia
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
+                <td colSpan={12} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
                   Nessun tranciato trovato
                 </td>
               </tr>
             ) : (
               filtered.map(t => (
                 <tr key={t.id} className="border-b last:border-0" style={t.attivo ? undefined : { opacity: 0.55 }}>
+                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{t.codiceInventario || "—"}</td>
                   <td className="px-4 py-3 font-medium">
                     {t.essenza || "—"}
                     {!t.attivo && <span className="ml-1.5 text-xs font-normal" style={{ color: "#991B1B" }}>(Obsoleto)</span>}

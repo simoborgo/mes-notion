@@ -7,7 +7,7 @@ import ArticoloElettricoFormModal from "./ArticoloElettricoFormModal";
 import ArticoloElettricoCaricoScaricoModal from "./ArticoloElettricoCaricoScaricoModal";
 
 type SortKey =
-  | "tipoArticolo" | "marca" | "caratteristiche" | "fornitore" | "unitaMisura"
+  | "codiceInventario" | "tipoArticolo" | "marca" | "caratteristiche" | "fornitore" | "unitaMisura"
   | "descrizione" | "clienteRiferimento" | "segnalataUsoIl" | "giacenzaAttuale";
 type SortDir = "asc" | "desc";
 
@@ -109,6 +109,7 @@ export default function MagazzinoMaterialeElettricoHome({ articoli: initial }: {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--color-grey-mid)", background: "#faf9f7" }}>
+              <Th label="Codice OS1" sortKey="codiceInventario" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Tipo" sortKey="tipoArticolo" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Descrizione" sortKey="descrizione" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Marca" sortKey="marca" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
@@ -123,13 +124,14 @@ export default function MagazzinoMaterialeElettricoHome({ articoli: initial }: {
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
+                <td colSpan={10} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
                   Nessun articolo trovato
                 </td>
               </tr>
             ) : (
               filtered.map(p => (
                 <tr key={p.id} className="border-b last:border-0" style={p.attivo ? undefined : { opacity: 0.55 }}>
+                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{p.codiceInventario || "—"}</td>
                   <td className="px-4 py-3 font-medium">
                     {p.tipoArticolo || "—"}
                     {!p.attivo && <span className="ml-1.5 text-xs font-normal" style={{ color: "#991B1B" }}>(Obsoleto)</span>}

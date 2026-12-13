@@ -130,7 +130,7 @@ export default function TranciatoFormModal({ tranciato, onClose, onSalvato }: Pr
               </select>
             </div>
             <div>
-              <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Cod. inventario {isEdit && <span className="normal-case font-normal">(non modificabile)</span>}</label>
+              <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Codice OS1 {isEdit && <span className="normal-case font-normal">(non modificabile)</span>}</label>
               <input
                 type="text"
                 className={isEdit ? inputDisabledCls : inputCls}

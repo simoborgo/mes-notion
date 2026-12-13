@@ -7,7 +7,7 @@ import ProfiloMetallicoFormModal from "./ProfiloMetallicoFormModal";
 import ProfiloMetallicoCaricoScaricoModal from "./ProfiloMetallicoCaricoScaricoModal";
 
 type SortKey =
-  | "tipoProfilo" | "descrizione" | "materiale" | "sezione" | "fornitore" | "unitaMisura"
+  | "codiceInventario" | "tipoProfilo" | "descrizione" | "materiale" | "sezione" | "fornitore" | "unitaMisura"
   | "lunghezzaMm" | "finitura" | "clienteRiferimento" | "segnalataUsoIl" | "giacenzaAttuale";
 type SortDir = "asc" | "desc";
 
@@ -110,6 +110,7 @@ export default function MagazzinoProfiliMetalliciHome({ profili: initial }: { pr
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--color-grey-mid)", background: "#faf9f7" }}>
+              <Th label="Codice OS1" sortKey="codiceInventario" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Tipo" sortKey="tipoProfilo" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Descrizione" sortKey="descrizione" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Materiale" sortKey="materiale" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
@@ -126,13 +127,14 @@ export default function MagazzinoProfiliMetalliciHome({ profili: initial }: { pr
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
+                <td colSpan={12} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
                   Nessun profilo trovato
                 </td>
               </tr>
             ) : (
               filtered.map(p => (
                 <tr key={p.id} className="border-b last:border-0" style={p.attivo ? undefined : { opacity: 0.55 }}>
+                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{p.codiceInventario || "—"}</td>
                   <td className="px-4 py-3 font-medium">
                     {p.tipoProfilo || "—"}
                     {!p.attivo && <span className="ml-1.5 text-xs font-normal" style={{ color: "#991B1B" }}>(Obsoleto)</span>}

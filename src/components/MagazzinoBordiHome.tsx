@@ -7,7 +7,7 @@ import BordoFormModal from "./BordoFormModal";
 import BordoCaricoScaricoModal from "./BordoCaricoScaricoModal";
 
 type SortKey =
-  | "descrizione" | "decorCodice" | "decorNome" | "materiale" | "fornitore" | "unitaMisura"
+  | "codiceInventario" | "descrizione" | "decorCodice" | "decorNome" | "materiale" | "fornitore" | "unitaMisura"
   | "spessoreMm" | "altezzaMm" | "clienteRiferimento" | "segnalataUsoIl" | "giacenzaAttuale";
 type SortDir = "asc" | "desc";
 
@@ -111,6 +111,7 @@ export default function MagazzinoBordiHome({ bordi: initial }: { bordi: Bordo[] 
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--color-grey-mid)", background: "#faf9f7" }}>
+              <Th label="Codice OS1" sortKey="codiceInventario" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Descrizione" sortKey="descrizione" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Decor" sortKey="decorCodice" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Nome decor" sortKey="decorNome" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="min-w-[140px]" />
@@ -128,13 +129,14 @@ export default function MagazzinoBordiHome({ bordi: initial }: { bordi: Bordo[] 
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={12} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
+                <td colSpan={13} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
                   Nessun bordo trovato
                 </td>
               </tr>
             ) : (
               filtered.map(b => (
                 <tr key={b.id} className="border-b last:border-0" style={b.attivo ? undefined : { opacity: 0.55 }}>
+                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{b.codiceInventario || "—"}</td>
                   <td className="px-4 py-3 min-w-64">{b.descrizione || "—"}</td>
                   <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{b.decorCodice || "—"}</td>
                   <td className="px-4 py-3 font-medium">

@@ -7,7 +7,7 @@ import LegnoFormModal from "./LegnoFormModal";
 import LegnoCaricoScaricoModal from "./LegnoCaricoScaricoModal";
 
 type SortKey =
-  | "descrizione" | "essenza" | "qualita" | "fornitore" | "unitaMisura"
+  | "codiceInventario" | "descrizione" | "essenza" | "qualita" | "fornitore" | "unitaMisura"
   | "spessoreMm" | "larghezzaMm" | "lunghezzaMm" | "clienteRiferimento" | "segnalataUsoIl" | "giacenzaAttuale";
 type SortDir = "asc" | "desc";
 
@@ -112,6 +112,7 @@ export default function MagazzinoLegnoHome({ legni: initial }: { legni: Legno[] 
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--color-grey-mid)", background: "#faf9f7" }}>
+              <Th label="Codice OS1" sortKey="codiceInventario" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Descrizione" sortKey="descrizione" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Essenza" sortKey="essenza" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Qualità" sortKey="qualita" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="min-w-[120px]" />
@@ -129,13 +130,14 @@ export default function MagazzinoLegnoHome({ legni: initial }: { legni: Legno[] 
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={12} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
+                <td colSpan={13} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
                   Nessun legno trovato
                 </td>
               </tr>
             ) : (
               filtered.map(l => (
                 <tr key={l.id} className="border-b last:border-0" style={l.attivo ? undefined : { opacity: 0.55 }}>
+                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{l.codiceInventario || "—"}</td>
                   <td className="px-4 py-3 min-w-64">{l.descrizione || "—"}</td>
                   <td className="px-4 py-3 font-medium">
                     {l.essenza || "—"}
