@@ -98,11 +98,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
             if (updated.tipoMovimento === "Ritiro") {
               const giroRientro = updated.giroId ?? await getGiroAttivoId(schedaId);
-              await updateSchedaRientrato(schedaId, updated.giroId);
+              await updateSchedaRientrato(schedaId, updated.giroId, session.name);
               revalidatePath("/schede");
               await notificaRientroGiro(giroRientro, contestoNotifica);
             } else if (updated.tipoMovimento === "Consegna") {
-              await updateSchedaConsegnaFatta(schedaId, updated.giroId);
+              await updateSchedaConsegnaFatta(schedaId, updated.giroId, session.name);
               revalidatePath("/schede");
             }
           }

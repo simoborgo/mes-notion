@@ -170,15 +170,10 @@ async function aggiornaGiro(client: PoolClient, id: string, data: GiroInput): Pr
   return schedaId;
 }
 
-// Se la modifica porta il giro in "In Lavorazione" o "Rientrato" (menu stato o bottoni "Segna ...
-// oggi" della tab Fornitore) anche lo Stato Produzione della scheda segue, come per la scansione QR.
+// Non tocca lo Stato Produzione della scheda: l'interfaccia propone il cambio con una conferma
+// (proponiStatoScheda in movimentiGiroClient).
 export async function updateGiro(id: string, data: GiroInput): Promise<Giro> {
-  const prima = data.stato !== undefined ? (await getGiroById(id)).stato : undefined;
-  const schedaId = await inTransazione((client) => aggiornaGiro(client, id, data));
-  if (data.stato !== undefined && data.stato !== prima) {
-    if (data.stato === "In Lavorazione") await allineaStatoSchedaAlMovimento(schedaId, "uscita");
-    else if (data.stato === "Rientrato") await allineaStatoSchedaAlMovimento(schedaId, "rientro");
-  }
+  await inTransazione((client) => aggiornaGiro(client, id, data));
   return getGiroById(id);
 }
 

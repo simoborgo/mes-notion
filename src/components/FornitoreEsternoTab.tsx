@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Giro, NuovoGiroInput, Ritiro, Scheda, TrasportoMovimento } from "@/lib/types";
 import { STATI_GIRO } from "@/lib/types";
 import { MODIFICA_SCHEDA_ROLES, RITIRI_CREATE_ROLES, WRITE_ROLES, type Role } from "@/lib/roles";
-import { leggiMovimentiAperti, testoConferma, chiudiMovimenti, segnalaVerifica } from "@/lib/movimentiGiroClient";
+import { leggiMovimentiAperti, testoConferma, chiudiMovimenti, segnalaVerifica, proponiStatoScheda } from "@/lib/movimentiGiroClient";
 import BadgeStato from "./BadgeStato";
 import FormNuovoRitiro from "./FormNuovoRitiro";
 
@@ -165,6 +165,14 @@ export default function FornitoreEsternoTab({ scheda, userRole, onSchedaAggiorna
     }
   }
 
+  async function proponiStato(azione: "uscita" | "rientro") {
+    try {
+      if (await proponiStatoScheda(scheda.id, azione)) await aggiornaScheda();
+    } catch (e) {
+      setErrore(e instanceof Error ? e.message : "Cambio di stato della scheda non riuscito");
+    }
+  }
+
   const json = { "Content-Type": "application/json" };
   // Il giro nasce con i suoi movimenti in Ritiri e Consegne (Ritiro, più la Consegna se il
   // materiale parte da Modar): vedi creaMovimentiGiro.
@@ -179,7 +187,14 @@ export default function FornitoreEsternoTab({ scheda, userRole, onSchedaAggiorna
     // La logica "Fatto → giro" gira in background sul server: si rilegge dopo un attimo per vedere il giro aggiornato.
     setTimeout(() => { void carica(r.giroId).then(aggiornaScheda).catch(() => {}); }, 1200);
   }
-  const salva = () => giroSel && esegui(() => fetch(`/api/schede/${scheda.id}/giri/${giroSel.id}`, { method: "PATCH", headers: json, body: JSON.stringify(form) }), giroSel.id);
+  const salva = async () => {
+    if (!giroSel) return;
+    const statoNuovo = form.stato !== giroSel.stato ? form.stato : null;
+    const ok = await esegui(() => fetch(`/api/schede/${scheda.id}/giri/${giroSel.id}`, { method: "PATCH", headers: json, body: JSON.stringify(form) }), giroSel.id);
+    if (!ok) return;
+    if (statoNuovo === "In Lavorazione") await proponiStato("uscita");
+    else if (statoNuovo === "Rientrato") await proponiStato("rientro");
+  };
   function elimina() {
     if (!giroSel) return;
     if (!confirm(`Eliminare il giro ${giroSel.ordine}? I suoi movimenti ancora "Da Fare" spariscono da Ritiri e Consegne; quelli già avviati o fatti restano, senza giro.`)) return;
@@ -198,7 +213,9 @@ export default function FornitoreEsternoTab({ scheda, userRole, onSchedaAggiorna
       : { ...form, stato: "Rientrato", dataRientroEffettiva: form.dataRientroEffettiva || oggi() };
     setForm(dati);
     const ok = await esegui(() => fetch(`/api/schede/${scheda.id}/giri/${giroId}`, { method: "PATCH", headers: json, body: JSON.stringify(dati) }), giroId);
-    if (!ok || !aperti.giroId) return;
+    if (!ok) return;
+    await proponiStato(tipo);
+    if (!aperti.giroId) return;
     if (aperti.movimenti.length === 0 || !confirm(testoConferma(tipo, aperti.movimenti))) {
       void segnalaVerifica(scheda.id, aperti.giroId, tipo, "Scheda");
       return;

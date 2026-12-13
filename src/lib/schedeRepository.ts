@@ -1,3 +1,4 @@
+import { logOperation } from "./audit";
 import { pool, dateToStr } from "./db";
 import { dataOggiRoma } from "./oraLocale";
 import type { Scheda, SchedaUpdate, OdpAttivo } from "./types";
@@ -496,12 +497,31 @@ export async function completaSottoschedeAperte(parentId: string): Promise<strin
   return rows.map((r) => r.id);
 }
 
-// Ritiro → Fatto: materiale rientrato dal fornitore. Con `giroId` agisce sul giro del movimento,
-// senza (ritiri storici non collegati a un giro) sul giro attivo della scheda.
-export async function updateSchedaRientrato(id: string, giroId?: string | null): Promise<void> {
-  await pool.query(`UPDATE schede SET stato = 'In lavorazione', aggiornato_il = now() WHERE id = $1`, [id]);
+// Stati che un movimento Fatto in Ritiri e Consegne non deve sovrascrivere.
+const STATI_FERMI_MOVIMENTO = ["Completato", "Annullata", "In Attesa Rilavorazione"];
+
+// Porta la scheda nello stato che corrisponde al movimento. Se è chiusa o in attesa di
+// rilavorazione non la tocca e lascia un WARNING nel log del server e nell'audit log: il movimento
+// risulta Fatto, qualcuno deve controllare perché la merce si è mossa.
+async function statoSchedaDaMovimento(id: string, nuovo: "In lavorazione" | "In lavorazione Esterna", operatore: string): Promise<void> {
+  const { rows } = await pool.query(`SELECT odp, stato FROM schede WHERE id = $1`, [id]);
+  if (rows.length === 0 || rows[0].stato === nuovo) return;
+  const { odp, stato } = rows[0];
+  if (STATI_FERMI_MOVIMENTO.includes(stato)) {
+    const warning = `Movimento Fatto su scheda "${stato}": stato non cambiato in "${nuovo}"`;
+    console.warn(`[WARNING stato-scheda] ${odp || id} | ${operatore} | ${warning}`);
+    void logOperation(operatore, "UPDATE", "scheda", id, { warning, odp });
+    return;
+  }
+  await updateSchedaStato(id, nuovo);
+}
+
+// Ritiro → Fatto: materiale rientrato. Se un altro giro è ancora fuori la scheda resta esterna.
+export async function updateSchedaRientrato(id: string, giroId: string | null | undefined, operatore: string): Promise<void> {
   if (giroId) await impostaStatoGiro(giroId, "Rientrato");
   else await applicaDatiEsterniAlGiroAttivo(id, { statoProdEsterna: "Rientrato" });
+  const { rows } = await pool.query(`SELECT stato_prod_esterna FROM schede WHERE id = $1`, [id]);
+  if (rows[0]?.stato_prod_esterna !== "In Lavorazione") await statoSchedaDaMovimento(id, "In lavorazione", operatore);
 }
 
 // Ritiro rilavorazione → Fatto: pezzo tornato fisicamente, in attesa di verifica
@@ -511,9 +531,10 @@ export async function updateRilavorazioneRientrata(id: string, giroId?: string |
 }
 
 // Consegna → Fatto: materiale consegnato al fornitore, ora in lavorazione
-export async function updateSchedaConsegnaFatta(id: string, giroId?: string | null): Promise<void> {
+export async function updateSchedaConsegnaFatta(id: string, giroId: string | null | undefined, operatore: string): Promise<void> {
   if (giroId) await impostaStatoGiro(giroId, "In Lavorazione");
   else await applicaDatiEsterniAlGiroAttivo(id, { statoProdEsterna: "In Lavorazione" });
+  await statoSchedaDaMovimento(id, "In lavorazione Esterna", operatore);
 }
 
 export async function updateSchedaKitFerramenta(id: string, stato: "Si" | "No" | null): Promise<Scheda> {

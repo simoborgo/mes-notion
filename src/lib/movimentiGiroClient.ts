@@ -1,3 +1,5 @@
+import type { Scheda } from "./types";
+
 // Lato client della conferma "chiudi i movimenti del giro" dopo Segna uscita/rientro (QR, tab
 // Fornitore Esterno, Lavorazioni Esterne). Vedi /api/schede/[id]/giri/[giroId]/movimenti-aperti.
 
@@ -14,6 +16,38 @@ export interface MovimentoAperto {
 export interface MovimentiAperti {
   giroId: string | null;
   movimenti: MovimentoAperto[];
+}
+
+// Stati da cui un'uscita/rientro non deve far proporre nulla: la scheda è chiusa, oppure aspetta la
+// verifica di una rilavorazione ("Segna Rientrata").
+const STATI_FERMI = ["Completato", "Annullata", "In Attesa Rilavorazione"];
+
+// Dopo l'uscita/rientro di un giro chiede se allineare lo Stato Produzione della scheda (uscita →
+// "In lavorazione Esterna", rientro → "In lavorazione", cioè interna). Senza conferma lo stato non
+// cambia. Ritorna la scheda aggiornata, oppure null se non c'era nulla da cambiare o si è annullato.
+// Solo per chi può modificare le schede (MODIFICA_SCHEDA_ROLES).
+export async function proponiStatoScheda(schedaId: string, azione: AzioneGiro): Promise<Scheda | null> {
+  const res = await fetch(`/api/schede/${schedaId}`);
+  if (!res.ok) throw new Error("Stato della scheda non verificato: controllalo a mano");
+  const scheda: Scheda = await res.json();
+  const nuovo = azione === "uscita" ? "In lavorazione Esterna" : "In lavorazione";
+  const attuale = scheda.statoProduzione;
+  if (attuale === nuovo || STATI_FERMI.includes(attuale)) return null;
+  // Rientrato un giro ma un altro è ancora dal fornitore: la scheda resta esterna.
+  if (azione === "rientro" && scheda.statoProdEsterna === "In Lavorazione") return null;
+
+  const fatto = azione === "uscita" ? "Il giro è uscito" : "Il giro è rientrato";
+  const nome = scheda.odp || scheda.numeroScheda || "scheda";
+  if (!window.confirm(`${fatto}.\n\nCambiare lo stato di ${nome} da "${attuale || "senza stato"}" a "${nuovo}"?`)) return null;
+
+  const patch = await fetch(`/api/schede/${schedaId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ statoProduzione: nuovo }),
+  });
+  const out = await patch.json().catch(() => ({}));
+  if (!patch.ok) throw new Error(out?.error ?? "Cambio di stato della scheda non riuscito");
+  return out as Scheda;
 }
 
 const url = (schedaId: string, giroId: string) => `/api/schede/${schedaId}/giri/${giroId}/movimenti-aperti`;

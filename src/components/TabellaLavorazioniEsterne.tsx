@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Scheda } from "@/lib/types";
 import { MODIFICA_SCHEDA_ROLES, type Role } from "@/lib/roles";
-import { leggiMovimentiAperti, testoConferma, chiudiMovimenti, segnalaVerifica } from "@/lib/movimentiGiroClient";
+import { leggiMovimentiAperti, testoConferma, chiudiMovimenti, segnalaVerifica, proponiStatoScheda } from "@/lib/movimentiGiroClient";
 import BadgeStato from "./BadgeStato";
 import ModaleOrdineFornitore from "./ModaleOrdineFornitore";
 import ModaleAnteprimaScheda from "./ModaleAnteprimaScheda";
@@ -263,6 +263,15 @@ export default function TabellaLavorazioniEsterne({
     } catch (e) {
       setErrore(e instanceof Error ? e.message : "Salvataggio non riuscito");
       return;
+    }
+    try {
+      const conStato = await proponiStatoScheda(s.id, tipo);
+      if (conStato) {
+        setAgg((a) => ({ ...a, [s.id]: conStato }));
+        handleReload();
+      }
+    } catch (e) {
+      setErrore(e instanceof Error ? e.message : "Cambio di stato della scheda non riuscito");
     }
     if (!aperti.giroId) return;
     if (aperti.movimenti.length === 0 || !confirm(testoConferma(tipo, aperti.movimenti))) {
