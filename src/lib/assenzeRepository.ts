@@ -39,6 +39,11 @@ export async function getAssenzeManualiPerData(data: string): Promise<Map<string
   return map;
 }
 
+export async function getAssenzeManualiPeriodo(da: string, a: string): Promise<AssenzaManuale[]> {
+  const { rows } = await pool.query(`SELECT * FROM ore_assenze WHERE data BETWEEN $1 AND $2`, [da, a]);
+  return rows.map(mapRow);
+}
+
 // Usata dalla route lato utente (checkbox/ore manuali) — imposta sempre modificata_manualmente = true,
 // così la riconciliazione automatica con Permessi non la tocca più finché non viene rimossa.
 export async function upsertAssenzaManuale(data: string, matricola: string, ore: number | null): Promise<AssenzaManuale> {

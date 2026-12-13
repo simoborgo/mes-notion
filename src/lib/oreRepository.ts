@@ -430,6 +430,7 @@ export interface OreGiornoOperatore {
   matricola: string;
   data: string;
   ore: number;
+  montaggioEsterno: boolean; // almeno una riga del giorno è di montaggio esterno
 }
 
 // Ore lavorate per operatore e giorno in un intervallo — rifacimenti inclusi senza distinzione
@@ -438,7 +439,9 @@ export interface OreGiornoOperatore {
 // contano tutte le ore registrate per quella matricola, non solo quelle passate da Vista Oggi.
 export async function getOreLavoratePerGiornoPeriodo(da: string, a: string): Promise<OreGiornoOperatore[]> {
   const { rows } = await pool.query(
-    `SELECT matricola, data, SUM(ore) AS ore FROM ore_registrate
+    `SELECT matricola, data, SUM(ore) AS ore,
+            bool_or(categoria = 'MONTAGGIO_ESTERNO' AND ore > 0) AS montaggio_esterno
+     FROM ore_registrate
      WHERE data BETWEEN $1 AND $2 GROUP BY matricola, data`,
     [da, a]
   );
@@ -447,6 +450,7 @@ export async function getOreLavoratePerGiornoPeriodo(da: string, a: string): Pro
     matricola: r.matricola,
     data: r.data instanceof Date ? dateToStr(r.data) : r.data,
     ore: Number(r.ore),
+    montaggioEsterno: r.montaggio_esterno === true,
   }));
 }
 

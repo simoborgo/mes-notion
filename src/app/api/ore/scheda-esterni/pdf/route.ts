@@ -5,6 +5,8 @@ import path from "path";
 import { getTuttiOperatori } from "@/lib/operatoriRepository";
 import { getOreLavoratePerGiornoPeriodo } from "@/lib/oreRepository";
 import { giornoLavorativo } from "@/lib/calendarioLavorativo";
+import { getAssenzeManualiPeriodo } from "@/lib/assenzeRepository";
+import { getOrariTurno, calcolaOreStandard } from "@/lib/parametriGeneraliRepository";
 import { getSessionFromRequest, RILEVAMENTO_ORE_ROLES } from "@/lib/auth";
 
 function esc(s: string) {
@@ -67,9 +69,11 @@ export async function GET(req: NextRequest) {
     const da = giorni[0].data;
     const a = giorni[giorni.length - 1].data;
 
-    const [tuttiOperatori, oreGiornaliere] = await Promise.all([
+    const [tuttiOperatori, oreGiornaliere, assenze, orariTurno] = await Promise.all([
       getTuttiOperatori(),
       getOreLavoratePerGiornoPeriodo(da, a),
+      getAssenzeManualiPeriodo(da, a),
+      getOrariTurno(),
     ]);
 
     // Un esterno non più in forza che ha lavorato durante il mese richiesto non deve sparire dal
@@ -86,11 +90,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Nessun dipendente esterno per il mese richiesto" }, { status: 404 });
     }
 
-    const oreLavoratePerMatricolaGiorno = new Map<string, Map<string, number>>();
-    for (const r of oreGiornaliere) {
-      if (!oreLavoratePerMatricolaGiorno.has(r.matricola)) oreLavoratePerMatricolaGiorno.set(r.matricola, new Map());
-      oreLavoratePerMatricolaGiorno.get(r.matricola)!.set(r.data, r.ore);
-    }
+    const orePerMatricolaGiorno = new Map(oreGiornaliere.map(r => [`${r.matricola}|${r.data}`, r]));
+    // Assenza da indicare con "A": giornata intera, oppure permesso che copre tutto l'orario
+    // (stessa regola di presenze-giornaliere). Un permesso parziale non è un giorno di assenza.
+    const { oreFeriale } = calcolaOreStandard(orariTurno);
+    const giorniAssenza = new Set(
+      assenze.filter(x => x.ore == null || x.ore >= oreFeriale).map(x => `${x.matricola}|${x.data}`)
+    );
 
     // Griglia calendario Lunedì-Domenica: celle vuote per completare la prima e l'ultima settimana.
     const primoWeekdayMonFirst = (giorni[0].weekday + 6) % 7;
@@ -106,20 +112,24 @@ export async function GET(req: NextRequest) {
     const weekdayLabels = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 
     const paginaHtml = (o: (typeof esterni)[number]) => {
-      const oreMatricola = oreLavoratePerMatricolaGiorno.get(o.matricola) ?? new Map<string, number>();
-
       let totaleMese = 0;
       const settimaneHtml = settimane.map(settimana => {
         const celleHtml = settimana.map(g => {
           if (!g) return `<td class="cella vuota"></td>`;
           // Solo ore effettivamente lavorate: permessi e ferie non sono pagati agli esterni,
           // quindi non entrano nel totale — decisione esplicita dell'utente 2026-09-13.
-          const totale = oreMatricola.get(g.data) ?? 0;
+          const chiave = `${o.matricola}|${g.data}`;
+          const registrato = orePerMatricolaGiorno.get(chiave);
+          const totale = registrato?.ore ?? 0;
           totaleMese += totale;
+          // Le ore lavorate prevalgono su un'eventuale assenza; nei giorni di riposo niente "A".
+          const contenuto = totale > 0
+            ? `<div class="ore-giorno">${fmtOre(totale)}</div>${registrato?.montaggioEsterno ? `<div class="sigla">ME</div>` : ""}`
+            : !g.festivo && giorniAssenza.has(chiave) ? `<div class="ore-giorno assente">A</div>` : "";
           return `
             <td class="cella${g.festivo ? " riposo" : ""}">
               <div class="num-giorno">${g.giorno}</div>
-              ${totale > 0 ? `<div class="ore-giorno">${fmtOre(totale)}</div>` : ""}
+              ${contenuto}
             </td>`;
         }).join("");
         return `<tr>${celleHtml}</tr>`;
@@ -177,6 +187,8 @@ td.cella.vuota{border-color:#F5F3EF;background:#FBFAF8}
 td.cella.riposo{background:#F5F3EF}
 .num-giorno{font-size:9px;color:#A4A4A6;font-weight:600}
 .ore-giorno{font-size:19px;font-weight:700;text-align:center;margin-top:5mm;color:#1A1918}
+.ore-giorno.assente{color:#DC2626}
+.sigla{font-size:11px;font-weight:700;text-align:center;margin-top:0.5mm;letter-spacing:.08em}
 .firma-riga{display:flex;align-items:center;gap:4mm;margin-top:8mm}
 .firma-riga span:first-child{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6b6966}
 .firma-riga .linea{flex:1;border-bottom:1px solid #1A1918;height:1px;max-width:90mm}
