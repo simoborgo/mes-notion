@@ -7,6 +7,7 @@ function mapRow(r: any): Legno {
   return {
     id: r.id,
     codice: r.codice,
+    descrizione: r.descrizione,
     essenza: r.essenza,
     qualita: r.qualita,
     spessoreMm: r.spessore_mm != null ? Number(r.spessore_mm) : null,
@@ -56,8 +57,14 @@ export async function getLegnoById(id: string): Promise<Legno> {
   return mapRow(rows[0]);
 }
 
+export async function getLegnoByCodiceInventario(codiceInventario: string): Promise<Legno | null> {
+  const { rows } = await pool.query(`SELECT * FROM legni WHERE codice_inventario = $1`, [codiceInventario]);
+  return rows[0] ? mapRow(rows[0]) : null;
+}
+
 export async function createLegno(data: {
   codice?: string | null;
+  descrizione?: string | null;
   essenza?: string | null;
   qualita?: string | null;
   spessoreMm?: number | null;
@@ -74,8 +81,8 @@ export async function createLegno(data: {
     `INSERT INTO legni
        (codice, essenza, qualita, spessore_mm, larghezza_mm, lunghezza_mm,
         fornitore, codice_fornitore, codice_inventario, unita_misura, cliente_riferimento,
-        created_by, updated_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)
+        created_by, updated_by, descrizione)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13)
      RETURNING *`,
     [
       data.codice ?? null,
@@ -90,6 +97,7 @@ export async function createLegno(data: {
       data.unitaMisura ?? null,
       data.clienteRiferimento ?? null,
       data.createdBy ?? null,
+      data.descrizione ?? null,
     ]
   );
   return mapRow(rows[0]);
@@ -102,6 +110,7 @@ export async function updateLegno(id: string, data: LegnoUpdate & { updatedBy?: 
 
   const campi: [keyof LegnoUpdate, string][] = [
     ["codice", "codice"],
+    ["descrizione", "descrizione"],
     ["essenza", "essenza"],
     ["qualita", "qualita"],
     ["spessoreMm", "spessore_mm"],

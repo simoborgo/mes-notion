@@ -15,6 +15,8 @@ interface Props {
 
 export default function LegnoFormModal({ legno, onClose, onSalvato }: Props) {
   const isEdit = !!legno;
+  const codiceBloccato = !!legno?.codiceInventario;
+  const [descrizione, setDescrizione] = useState(legno?.descrizione ?? "");
   const [codice, setCodice] = useState(legno?.codice ?? "");
   const [essenza, setEssenza] = useState(legno?.essenza ?? "");
   const [qualita, setQualita] = useState(legno?.qualita ?? "");
@@ -38,6 +40,7 @@ export default function LegnoFormModal({ legno, onClose, onSalvato }: Props) {
     try {
       const payload = {
         codice: codice.trim() || null,
+        descrizione: descrizione.trim() || null,
         essenza: essenza.trim() || null,
         qualita: qualita.trim() || null,
         spessoreMm: spessoreMm.trim() ? Number(spessoreMm) : null,
@@ -45,7 +48,7 @@ export default function LegnoFormModal({ legno, onClose, onSalvato }: Props) {
         lunghezzaMm: lunghezzaMm.trim() ? Number(lunghezzaMm) : null,
         fornitore: fornitore.trim() || null,
         codiceFornitore: codiceFornitore.trim() || null,
-        ...(isEdit ? {} : { codiceInventario: codiceInventario.trim() || null }),
+        ...(codiceBloccato ? {} : { codiceInventario: codiceInventario.trim() || null }),
         unitaMisura: unitaMisura || null,
         clienteRiferimento: clienteRiferimento.trim() || null,
         ...(isEdit ? { attivo } : {}),
@@ -75,6 +78,11 @@ export default function LegnoFormModal({ legno, onClose, onSalvato }: Props) {
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
         </div>
         <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
+          <div>
+            <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Descrizione</label>
+            <input type="text" className={inputCls} value={descrizione} onChange={(e) => setDescrizione(e.target.value)} />
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Essenza</label>
@@ -131,14 +139,14 @@ export default function LegnoFormModal({ legno, onClose, onSalvato }: Props) {
               </select>
             </div>
             <div>
-              <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Cod. inventario {isEdit && <span className="normal-case font-normal">(non modificabile)</span>}</label>
+              <label className={labelCls} style={{ color: "var(--color-grey-mid)" }}>Cod. inventario {codiceBloccato && <span className="normal-case font-normal">(non modificabile)</span>}</label>
               <input
                 type="text"
-                className={isEdit ? inputDisabledCls : inputCls}
+                className={codiceBloccato ? inputDisabledCls : inputCls}
                 value={codiceInventario}
                 onChange={(e) => setCodiceInventario(e.target.value)}
-                disabled={isEdit}
-                readOnly={isEdit}
+                disabled={codiceBloccato}
+                readOnly={codiceBloccato}
               />
             </div>
           </div>

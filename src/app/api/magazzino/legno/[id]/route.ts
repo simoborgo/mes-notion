@@ -23,8 +23,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params;
     const body = await req.json();
 
+    const nuovoCodice = typeof body.codiceInventario === "string" ? body.codiceInventario.trim() : "";
+    const assegnaCodice = !!nuovoCodice && !(await getLegnoById(id)).codiceInventario;
+
     const legno = await updateLegno(id, {
+      ...(assegnaCodice ? { codiceInventario: nuovoCodice } : {}),
       codice: body.codice,
+      descrizione: body.descrizione,
       essenza: body.essenza,
       qualita: body.qualita,
       spessoreMm: body.spessoreMm,
@@ -43,6 +48,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error("[PATCH /api/magazzino/legno]", message);
+    if (message.includes("uq_legni_")) {
+      return NextResponse.json({ error: "Codice inventario già usato da un altro articolo" }, { status: 409 });
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

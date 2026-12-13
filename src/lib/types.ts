@@ -507,11 +507,12 @@ export interface VerniceUpdate {
 // generico condiviso (vedi schema_magazzino_bordi.sql). Struttura mirror di Vernice/VerniceUpdate,
 // campi propri della categoria (spessore/altezza/decor/materiale) al posto di
 // tipologia/finitura/gloss/bilancio di massa.
-export type UnitaMisuraBordo = "ML" | "MT" | "NR";
+export type UnitaMisuraBordo = "ML" | "MT" | "NR" | "MQ";
 
 export interface Bordo {
   id: string;
   codice: string | null;
+  descrizione: string | null;
   decorCodice: string | null;
   decorNome: string | null;
   materiale: string | null;
@@ -535,6 +536,7 @@ export interface Bordo {
 
 export interface BordoUpdate {
   codice?: string | null;
+  descrizione?: string | null;
   decorCodice?: string | null;
   decorNome?: string | null;
   materiale?: string | null;
@@ -558,6 +560,7 @@ export type UnitaMisuraLegno = "M3" | "MQ" | "ML" | "NR";
 export interface Legno {
   id: string;
   codice: string | null;
+  descrizione: string | null;
   essenza: string | null; // specie legno: Rovere, Faggio, Noce Canaletto, Abete...
   qualita: string | null; // scelta/qualità: Prima scelta, Nodato...
   spessoreMm: number | null;
@@ -577,6 +580,7 @@ export interface Legno {
 
 export interface LegnoUpdate {
   codice?: string | null;
+  descrizione?: string | null;
   essenza?: string | null;
   qualita?: string | null;
   spessoreMm?: number | null;

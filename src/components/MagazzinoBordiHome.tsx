@@ -7,7 +7,7 @@ import BordoFormModal from "./BordoFormModal";
 import BordoCaricoScaricoModal from "./BordoCaricoScaricoModal";
 
 type SortKey =
-  | "decorCodice" | "decorNome" | "materiale" | "fornitore" | "unitaMisura"
+  | "descrizione" | "decorCodice" | "decorNome" | "materiale" | "fornitore" | "unitaMisura"
   | "spessoreMm" | "altezzaMm" | "clienteRiferimento" | "segnalataUsoIl" | "giacenzaAttuale";
 type SortDir = "asc" | "desc";
 
@@ -53,7 +53,7 @@ export default function MagazzinoBordiHome({ bordi: initial }: { bordi: Bordo[] 
     const base = bordi
       .filter(b => !soloAttivi || b.attivo)
       .filter(b => !soloMovimentati || b.segnalataUsoIl != null)
-      .filter(b => !q || `${b.decorNome ?? ""} ${b.decorCodice ?? ""} ${b.materiale ?? ""} ${b.fornitore ?? ""} ${b.codice ?? ""} ${b.codiceInventario ?? ""} ${b.clienteRiferimento ?? ""}`
+      .filter(b => !q || `${b.descrizione ?? ""} ${b.decorNome ?? ""} ${b.decorCodice ?? ""} ${b.materiale ?? ""} ${b.fornitore ?? ""} ${b.codice ?? ""} ${b.codiceInventario ?? ""} ${b.clienteRiferimento ?? ""}`
         .toLowerCase().includes(q));
     return [...base].sort((a, b) => cmp(a, b, sortKey, sortDir));
   }, [bordi, search, soloAttivi, soloMovimentati, sortKey, sortDir]);
@@ -111,8 +111,9 @@ export default function MagazzinoBordiHome({ bordi: initial }: { bordi: Bordo[] 
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--color-grey-mid)", background: "#faf9f7" }}>
+              <Th label="Descrizione" sortKey="descrizione" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Decor" sortKey="decorCodice" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
-              <Th label="Descrizione" sortKey="decorNome" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="min-w-[140px]" />
+              <Th label="Nome decor" sortKey="decorNome" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="min-w-[140px]" />
               <Th label="Materiale" sortKey="materiale" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Spess. (mm)" sortKey="spessoreMm" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Alt. (mm)" sortKey="altezzaMm" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
@@ -127,13 +128,14 @@ export default function MagazzinoBordiHome({ bordi: initial }: { bordi: Bordo[] 
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
+                <td colSpan={12} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
                   Nessun bordo trovato
                 </td>
               </tr>
             ) : (
               filtered.map(b => (
                 <tr key={b.id} className="border-b last:border-0" style={b.attivo ? undefined : { opacity: 0.55 }}>
+                  <td className="px-4 py-3 min-w-64">{b.descrizione || "—"}</td>
                   <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{b.decorCodice || "—"}</td>
                   <td className="px-4 py-3 font-medium">
                     {b.decorNome || "—"}
@@ -161,6 +163,21 @@ export default function MagazzinoBordiHome({ bordi: initial }: { bordi: Bordo[] 
                   <td className="px-4 py-3 tabular-nums">{b.giacenzaAttuale}</td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2 justify-end items-center">
+                      {b.codiceInventario ? (
+                        <a
+                          href={`/api/magazzino/bordi/${b.id}/etichetta`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs underline whitespace-nowrap"
+                          style={{ color: "var(--color-primary)" }}
+                        >
+                          Etichetta
+                        </a>
+                      ) : (
+                        <span className="text-xs whitespace-nowrap cursor-help" style={{ color: "#9ca3af" }} title="Assegna un Codice Inventario da Modifica per stampare l'etichetta">
+                          Etichetta
+                        </span>
+                      )}
                       <button
                         onClick={() => setFormModale({ bordo: b })}
                         className="text-xs underline whitespace-nowrap"

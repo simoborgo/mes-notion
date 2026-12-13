@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
 
     const legno = await createLegno({
       codice: body.codice ?? null,
+      descrizione: body.descrizione ?? null,
       essenza: body.essenza ?? null,
       qualita: body.qualita ?? null,
       spessoreMm: body.spessoreMm ?? null,

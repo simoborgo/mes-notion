@@ -7,6 +7,7 @@ function mapRow(r: any): Bordo {
   return {
     id: r.id,
     codice: r.codice,
+    descrizione: r.descrizione,
     decorCodice: r.decor_codice,
     decorNome: r.decor_nome,
     materiale: r.materiale,
@@ -59,8 +60,14 @@ export async function getBordoById(id: string): Promise<Bordo> {
   return mapRow(rows[0]);
 }
 
+export async function getBordoByCodiceInventario(codiceInventario: string): Promise<Bordo | null> {
+  const { rows } = await pool.query(`SELECT * FROM bordi WHERE codice_inventario = $1`, [codiceInventario]);
+  return rows[0] ? mapRow(rows[0]) : null;
+}
+
 export async function createBordo(data: {
   codice?: string | null;
+  descrizione?: string | null;
   decorCodice?: string | null;
   decorNome?: string | null;
   materiale?: string | null;
@@ -78,8 +85,8 @@ export async function createBordo(data: {
     `INSERT INTO bordi
        (codice, decor_codice, decor_nome, materiale, spessore_mm, altezza_mm, finitura,
         fornitore, codice_fornitore, codice_inventario, unita_misura, cliente_riferimento,
-        created_by, updated_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$13)
+        created_by, updated_by, descrizione)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$13,$14)
      RETURNING *`,
     [
       data.codice ?? null,
@@ -95,6 +102,7 @@ export async function createBordo(data: {
       data.unitaMisura ?? null,
       data.clienteRiferimento ?? null,
       data.createdBy ?? null,
+      data.descrizione ?? null,
     ]
   );
   return mapRow(rows[0]);
@@ -107,6 +115,7 @@ export async function updateBordo(id: string, data: BordoUpdate & { updatedBy?: 
 
   const campi: [keyof BordoUpdate, string][] = [
     ["codice", "codice"],
+    ["descrizione", "descrizione"],
     ["decorCodice", "decor_codice"],
     ["decorNome", "decor_nome"],
     ["materiale", "materiale"],

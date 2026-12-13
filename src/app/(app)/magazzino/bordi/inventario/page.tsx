@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession, MAGAZZINO_BORDI_ROLES } from "@/lib/auth";
 import { getInventarioAperto, getRigheByInventario } from "@/lib/inventarioMagazzinoRepository";
+import { AMBITO_BORDI_LABEL } from "@/lib/bordiEtichette";
 import NuovoInventarioBordiForm from "@/components/NuovoInventarioBordiForm";
 
 export const dynamic = "force-dynamic";
@@ -30,23 +31,34 @@ export default async function InventarioBordiPage() {
       </div>
 
       {sessione ? (
-        <InventarioAttivoCard inventarioId={sessione.id} apertoDa={sessione.apertoDa} />
+        <InventarioAttivoCard inventarioId={sessione.id} apertoDa={sessione.apertoDa} ambito={AMBITO_BORDI_LABEL[sessione.ambito]} />
       ) : (
         <NuovoInventarioBordiForm />
       )}
+
+      <Link href="/magazzino/bordi/inventario/storico" className="block text-center text-sm underline" style={{ color: "var(--color-primary)" }}>
+        Storico inventari
+      </Link>
     </div>
   );
 }
 
-async function InventarioAttivoCard({ inventarioId, apertoDa }: { inventarioId: string; apertoDa: string }) {
+async function InventarioAttivoCard({ inventarioId, apertoDa, ambito }: { inventarioId: string; apertoDa: string; ambito: string }) {
   const righe = await getRigheByInventario(inventarioId);
   const contate = righe.filter(r => r.giacenzaContata != null).length;
 
   return (
     <div className="rounded-xl border-2 p-4 space-y-3" style={{ borderColor: "#FCD34D", background: "#FFFBEB" }}>
       <p className="text-xs font-bold uppercase tracking-wide" style={{ color: "#92400E" }}>Inventario in corso</p>
-      <p className="text-sm" style={{ color: "var(--color-black)" }}>Tutto il catalogo — aperto da {apertoDa}</p>
+      <p className="text-sm" style={{ color: "var(--color-black)" }}>{ambito} — aperto da {apertoDa}</p>
       <p className="text-lg font-bold" style={{ color: "var(--color-black)" }}>{contate} / {righe.length} contati</p>
+      <Link
+        href="/magazzino/bordi/scansione"
+        className="block text-center w-full py-3 rounded-xl text-sm font-bold text-white"
+        style={{ background: "var(--color-primary)" }}
+      >
+        Scansiona e conta
+      </Link>
       <Link
         href={`/magazzino/bordi/inventario/${inventarioId}`}
         className="block text-center w-full py-3 rounded-xl text-sm font-bold text-white"

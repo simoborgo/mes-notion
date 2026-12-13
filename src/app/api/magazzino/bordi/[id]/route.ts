@@ -25,8 +25,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params;
     const body = await req.json();
 
+    const nuovoCodice = typeof body.codiceInventario === "string" ? body.codiceInventario.trim() : "";
+    const assegnaCodice = !!nuovoCodice && !(await getBordoById(id)).codiceInventario;
+
     const bordo = await updateBordo(id, {
+      ...(assegnaCodice ? { codiceInventario: nuovoCodice } : {}),
       codice: body.codice,
+      descrizione: body.descrizione,
       decorCodice: body.decorCodice,
       decorNome: body.decorNome,
       materiale: body.materiale,
@@ -46,6 +51,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error("[PATCH /api/magazzino/bordi]", message);
+    if (message.includes("uq_bordi_")) {
+      return NextResponse.json({ error: "Codice inventario già usato da un altro articolo" }, { status: 409 });
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

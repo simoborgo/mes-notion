@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getLegni } from "@/lib/legnoRepository";
-import { apriInventario } from "@/lib/inventarioMagazzinoRepository";
+import { apriInventario, type AmbitoMagazzinoVernici } from "@/lib/inventarioMagazzinoRepository";
+import { rigaInventarioLegno } from "@/lib/legnoEtichette";
+import type { Legno } from "@/lib/types";
 import { getSessionFromRequest, MAGAZZINO_LEGNO_ROLES } from "@/lib/auth";
 import { logOperation } from "@/lib/audit";
+
+const AMBITI: AmbitoMagazzinoVernici[] = ["tutto", "movimentate", "libero"];
 
 export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);
@@ -11,25 +15,32 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Permesso negato" }, { status: 403 });
   }
 
-  const tutti = await getLegni({ soloAttivi: true });
-  if (tutti.length === 0) {
-    return NextResponse.json({ error: "Nessun legno attivo da inventariare" }, { status: 400 });
+  const body: { ambito?: string } = await req.json().catch(() => ({}));
+  const ambito = (body.ambito ?? "tutto") as AmbitoMagazzinoVernici;
+  if (!AMBITI.includes(ambito)) {
+    return NextResponse.json({ error: "Ambito non valido" }, { status: 400 });
+  }
+
+  // "libero" parte vuoto: le righe si aggiungono una a una dopo l'apertura (POST .../righe).
+  let inScope: Legno[] = [];
+  if (ambito !== "libero") {
+    const tutti = await getLegni({ soloAttivi: true });
+    inScope = ambito === "movimentate" ? tutti.filter(p => p.segnalataUsoIl != null) : tutti;
+    if (inScope.length === 0) {
+      const msg = ambito === "movimentate" ? "Nessun articolo movimentato: niente da verificare" : "Nessun articolo attivo da inventariare";
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
   }
 
   try {
     const sessione = await apriInventario({
       categoria: "legno",
-      ambito: "tutto",
+      ambito,
       ambitoValore: null,
       operatore: session.name,
-      righe: tutti.map(l => ({
-        entitaId: l.id,
-        codice: l.essenza,
-        descrizione: l.qualita ?? l.essenza,
-        giacenzaTeorica: l.giacenzaAttuale,
-      })),
+      righe: inScope.map(rigaInventarioLegno),
     });
-    void logOperation(session.name, "CREATE", "inventario_magazzino", sessione.id, { categoria: "legno", ambito: "tutto", articoli: tutti.length });
+    void logOperation(session.name, "CREATE", "inventario_magazzino", sessione.id, { categoria: "legno", ambito, articoli: inScope.length });
     revalidatePath("/magazzino/legno/inventario");
     return NextResponse.json(sessione);
   } catch (e) {

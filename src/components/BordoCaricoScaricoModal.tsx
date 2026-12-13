@@ -47,7 +47,7 @@ export default function BordoCaricoScaricoModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.4)" }}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 space-y-4 shadow-xl">
         <div>
-          <h2 className="text-lg font-semibold" style={{ fontFamily: "var(--font-display)" }}>{titolo} — {bordo.decorNome ?? bordo.decorCodice ?? bordo.materiale ?? "Bordo"}</h2>
+          <h2 className="text-lg font-semibold" style={{ fontFamily: "var(--font-display)" }}>{titolo} — {bordo.descrizione ?? bordo.decorNome ?? bordo.decorCodice ?? bordo.materiale ?? "Bordo"}</h2>
           <p className="text-xs mt-1" style={{ color: "var(--color-grey-mid)" }}>
             Giacenza attuale: {bordo.giacenzaAttuale} {bordo.unitaMisura ?? ""}
           </p>

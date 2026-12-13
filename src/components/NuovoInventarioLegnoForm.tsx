@@ -3,8 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+const AMBITI = [
+  { value: "tutto", label: "Tutto il catalogo" },
+  { value: "movimentate", label: "Solo articoli movimentati" },
+  { value: "libero", label: "Inventario libero: scegli tu gli articoli" },
+];
+
 export default function NuovoInventarioLegnoForm() {
   const router = useRouter();
+  const [ambito, setAmbito] = useState("tutto");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -12,7 +19,11 @@ export default function NuovoInventarioLegnoForm() {
     setSaving(true);
     setError("");
     try {
-      const res = await fetch("/api/magazzino/legno/inventario", { method: "POST" });
+      const res = await fetch("/api/magazzino/legno/inventario", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ambito }),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? `Errore ${res.status}`);
       router.push(`/magazzino/legno/inventario/${data.id}`);
@@ -27,9 +38,14 @@ export default function NuovoInventarioLegnoForm() {
   return (
     <div className="rounded-xl border-2 p-4 space-y-4" style={{ borderColor: "#e5e4e0", background: "white" }}>
       <h3 className="text-sm font-semibold" style={{ color: "var(--color-black)" }}>Nuovo inventario</h3>
-      <p className="text-sm" style={{ color: "var(--color-grey-mid)" }}>
-        Conteggio dell&apos;intero catalogo Legname attivo.
-      </p>
+      <div className="space-y-2">
+        {AMBITI.map(a => (
+          <label key={a.value} className="flex items-center gap-2 cursor-pointer text-sm">
+            <input type="radio" name="ambito" checked={ambito === a.value} onChange={() => setAmbito(a.value)} className="accent-orange-500" />
+            {a.label}
+          </label>
+        ))}
+      </div>
 
       {error && (
         <div className="rounded-md border px-3 py-2" style={{ background: "#FEF2F2", borderColor: "#FECACA" }}>

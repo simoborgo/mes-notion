@@ -7,7 +7,7 @@ import LegnoFormModal from "./LegnoFormModal";
 import LegnoCaricoScaricoModal from "./LegnoCaricoScaricoModal";
 
 type SortKey =
-  | "essenza" | "qualita" | "fornitore" | "unitaMisura"
+  | "descrizione" | "essenza" | "qualita" | "fornitore" | "unitaMisura"
   | "spessoreMm" | "larghezzaMm" | "lunghezzaMm" | "clienteRiferimento" | "segnalataUsoIl" | "giacenzaAttuale";
 type SortDir = "asc" | "desc";
 
@@ -54,7 +54,7 @@ export default function MagazzinoLegnoHome({ legni: initial }: { legni: Legno[] 
     const base = legni
       .filter(l => !soloAttivi || l.attivo)
       .filter(l => !soloMovimentati || l.segnalataUsoIl != null)
-      .filter(l => !q || `${l.essenza ?? ""} ${l.qualita ?? ""} ${l.fornitore ?? ""} ${l.codice ?? ""} ${l.codiceInventario ?? ""} ${l.clienteRiferimento ?? ""}`
+      .filter(l => !q || `${l.descrizione ?? ""} ${l.essenza ?? ""} ${l.qualita ?? ""} ${l.fornitore ?? ""} ${l.codice ?? ""} ${l.codiceInventario ?? ""} ${l.clienteRiferimento ?? ""}`
         .toLowerCase().includes(q));
     return [...base].sort((a, b) => cmp(a, b, sortKey, sortDir));
   }, [legni, search, soloAttivi, soloMovimentati, sortKey, sortDir]);
@@ -112,6 +112,7 @@ export default function MagazzinoLegnoHome({ legni: initial }: { legni: Legno[] 
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--color-grey-mid)", background: "#faf9f7" }}>
+              <Th label="Descrizione" sortKey="descrizione" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Essenza" sortKey="essenza" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
               <Th label="Qualità" sortKey="qualita" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="min-w-[120px]" />
               <Th label="Spess. (mm)" sortKey="spessoreMm" currentSortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
@@ -128,13 +129,14 @@ export default function MagazzinoLegnoHome({ legni: initial }: { legni: Legno[] 
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
+                <td colSpan={12} className="py-12 text-center text-sm" style={{ color: "var(--color-grey-mid)" }}>
                   Nessun legno trovato
                 </td>
               </tr>
             ) : (
               filtered.map(l => (
                 <tr key={l.id} className="border-b last:border-0" style={l.attivo ? undefined : { opacity: 0.55 }}>
+                  <td className="px-4 py-3 min-w-64">{l.descrizione || "—"}</td>
                   <td className="px-4 py-3 font-medium">
                     {l.essenza || "—"}
                     {!l.attivo && <span className="ml-1.5 text-xs font-normal" style={{ color: "#991B1B" }}>(Obsoleto)</span>}
@@ -162,6 +164,21 @@ export default function MagazzinoLegnoHome({ legni: initial }: { legni: Legno[] 
                   <td className="px-4 py-3 tabular-nums">{l.giacenzaAttuale}</td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2 justify-end items-center">
+                      {l.codiceInventario ? (
+                        <a
+                          href={`/api/magazzino/legno/${l.id}/etichetta`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs underline whitespace-nowrap"
+                          style={{ color: "var(--color-primary)" }}
+                        >
+                          Etichetta
+                        </a>
+                      ) : (
+                        <span className="text-xs whitespace-nowrap cursor-help" style={{ color: "#9ca3af" }} title="Assegna un Codice Inventario da Modifica per stampare l'etichetta">
+                          Etichetta
+                        </span>
+                      )}
                       <button
                         onClick={() => setFormModale({ legno: l })}
                         className="text-xs underline whitespace-nowrap"

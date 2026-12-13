@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
 
     const bordo = await createBordo({
       codice: body.codice ?? null,
+      descrizione: body.descrizione ?? null,
       decorCodice: body.decorCodice ?? null,
       decorNome: body.decorNome ?? null,
       materiale: body.materiale ?? null,
