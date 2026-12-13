@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { adattaEtichetta } from "@/lib/pdf/adattaEtichetta";
 import puppeteer from "puppeteer";
 import QRCode from "qrcode";
 import { getSchedaById } from "@/lib/schedeVerniciaturaRepository";
@@ -38,16 +39,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Jost',sans-serif;background:#fff}
-.label{width:76mm;height:51mm;padding:3mm;display:flex;flex-direction:column}
-.top{display:flex;align-items:center;gap:3mm;margin-bottom:1.5mm}
+.label{width:76mm;height:51mm;padding:2.5mm 3mm;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:3mm;margin-bottom:1mm}
 .qrbox{line-height:0;flex-shrink:0}
 .qrbox svg{display:block;width:20mm;height:20mm}
 .top-info{flex:1;min-width:0}
-.header{font-size:10.5px;font-weight:800;color:#1A1918;letter-spacing:.03em;text-transform:uppercase;margin-bottom:1.2mm}
-.barcode-label{font-size:7.5px;font-weight:700;color:#6b6966;letter-spacing:.02em}
-.barcode{font-size:14px;font-weight:800;color:#1A1918;line-height:1.15;margin-top:0.3mm;font-family:monospace}
-.rows{border-top:0.35mm solid #ece9e4;padding-top:1.2mm;display:flex;flex-direction:column;gap:1mm}
-.row{font-size:8px;color:#1A1918;line-height:1.2}
+.header{font-size:calc(13px * var(--s,1));font-weight:800;color:#000;text-transform:uppercase;line-height:1.1;margin-bottom:0.8mm}
+.barcode-label{font-size:calc(10px * var(--s,1));font-weight:700;color:#000;line-height:1.1}
+.barcode{font-size:calc(20px * var(--s,1));font-weight:800;color:#000;line-height:1.1;overflow-wrap:anywhere;font-family:monospace}
+.rows{border-top:0.35mm solid #000;padding-top:0.8mm;display:flex;flex-direction:column;gap:0.4mm}
+.row{font-size:calc(11.5px * var(--s,1));color:#000;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex-shrink:0}
 .row b{font-weight:700}
 @media print{@page{size:76mm 51mm;margin:0}}
 </style>
@@ -81,6 +82,7 @@ body{font-family:'Jost',sans-serif;background:#fff}
       const browserPage = await browser.newPage();
       await browserPage.setContent(html, { waitUntil: "load" });
       await browserPage.evaluateHandle("document.fonts.ready");
+      await adattaEtichetta(browserPage);
       const pdfBuffer = await browserPage.pdf({
         width: "76mm",
         height: "51mm",

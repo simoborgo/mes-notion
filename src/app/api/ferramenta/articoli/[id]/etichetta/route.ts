@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { adattaEtichetta } from "@/lib/pdf/adattaEtichetta";
 import puppeteer from "puppeteer";
 import QRCode from "qrcode";
 import { getArticoloFerramentaById } from "@/lib/articoliFerramentaRepository";
@@ -33,14 +34,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Jost',sans-serif;background:#fff}
-.label{width:76mm;height:25mm;padding:2mm;display:flex;align-items:center;gap:2.5mm}
+.label{width:76mm;height:25mm;padding:1.5mm 2mm;display:flex;align-items:center;gap:2mm}
 .qrbox{line-height:0;flex-shrink:0}
-.qrbox svg{display:block;width:20mm;height:20mm}
-.info{flex:1;min-width:0;display:flex;flex-direction:column;gap:0.6mm;overflow:hidden}
-.desc{font-size:9px;font-weight:700;color:#1A1918;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.codice{font-size:8px;font-weight:600;color:#1A1918}
-.fornitore{font-size:7px;color:#6b6966;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.um{font-size:7px;color:#A4A4A6}
+.qrbox svg{display:block;width:19mm;height:19mm}
+.info{flex:1;min-width:0;display:flex;flex-direction:column;gap:0.3mm;overflow:hidden}
+.desc{font-size:calc(13px * var(--s,1));font-weight:700;color:#000;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex-shrink:0}
+.codice{font-size:calc(13px * var(--s,1));font-weight:700;color:#000;line-height:1.15}
+.fornitore{font-size:calc(11px * var(--s,1));font-weight:600;color:#000;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.um{font-size:calc(11px * var(--s,1));font-weight:600;color:#000;line-height:1.15}
 @media print{@page{size:76mm 25mm;margin:0}}
 </style>
 </head>
@@ -65,6 +66,7 @@ body{font-family:'Jost',sans-serif;background:#fff}
       const browserPage = await browser.newPage();
       await browserPage.setContent(html, { waitUntil: "load" });
       await browserPage.evaluateHandle("document.fonts.ready");
+      await adattaEtichetta(browserPage);
       const pdfBuffer = await browserPage.pdf({
         width: "76mm",
         height: "25mm",

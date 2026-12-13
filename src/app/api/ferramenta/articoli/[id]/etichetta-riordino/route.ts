@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { adattaEtichetta } from "@/lib/pdf/adattaEtichetta";
 import puppeteer from "puppeteer";
 import QRCode from "qrcode";
 import { getArticoloFerramentaById } from "@/lib/articoliFerramentaRepository";
@@ -46,17 +47,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Jost',sans-serif;background:#fff}
-.label{width:100mm;height:60mm;padding:5mm;display:flex;flex-direction:column;justify-content:space-between}
-.hd{font-size:9px;font-weight:600;letter-spacing:.15em;color:#A4A4A6;text-transform:uppercase}
-.desc{font-size:16px;font-weight:700;color:#1A1918;line-height:1.2;margin-top:2mm}
-.codice{font-size:13px;font-weight:600;color:#6b6966;margin-top:1mm}
-.body{display:flex;align-items:center;gap:6mm;margin-top:3mm}
-.qrbox{border:1px solid #E4E0DA;border-radius:4px;padding:3px;line-height:0;flex-shrink:0}
-.qrbox svg{display:block;width:80px;height:80px}
-.info{font-size:11px;color:#6b6966}
-.info div{margin-bottom:2px}
-.qty{font-size:15px;font-weight:700;color:#1A1918}
-.ft{font-size:9px;font-weight:600;color:#1A1918;text-align:right}
+.label{width:100mm;height:60mm;padding:4mm;display:flex;flex-direction:column;justify-content:space-between}
+.hd{font-size:calc(11px * var(--s,1));font-weight:700;letter-spacing:.08em;color:#000;text-transform:uppercase}
+.desc{font-size:calc(22px * var(--s,1));font-weight:700;color:#000;line-height:1.1;margin-top:1mm;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex-shrink:0}
+.codice{font-size:calc(19px * var(--s,1));font-weight:700;color:#000;line-height:1.15;margin-top:0.5mm}
+.body{display:flex;align-items:center;gap:4mm}
+.qrbox{line-height:0;flex-shrink:0}
+.qrbox svg{display:block;width:90px;height:90px}
+.info{min-width:0;font-size:calc(14px * var(--s,1));font-weight:600;color:#000;line-height:1.2}
+.info div{margin-bottom:0.5mm}
+.qty{font-size:calc(20px * var(--s,1));font-weight:700;color:#000}
+.ft{font-size:calc(10px * var(--s,1));font-weight:600;color:#000;text-align:right}
 @media print{@page{size:100mm 60mm;margin:0}}
 </style>
 </head>
@@ -89,6 +90,7 @@ body{font-family:'Jost',sans-serif;background:#fff}
       const browserPage = await browser.newPage();
       await browserPage.setContent(html, { waitUntil: "load" });
       await browserPage.evaluateHandle("document.fonts.ready");
+      await adattaEtichetta(browserPage);
       const pdfBuffer = await browserPage.pdf({
         width: "100mm",
         height: "60mm",

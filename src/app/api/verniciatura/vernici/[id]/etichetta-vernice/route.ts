@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { adattaEtichetta } from "@/lib/pdf/adattaEtichetta";
 import puppeteer from "puppeteer";
 import QRCode from "qrcode";
 import { getVerniceById } from "@/lib/verniciRepository";
@@ -43,13 +44,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Jost',sans-serif;background:#fff}
-.label{width:76mm;height:25mm;padding:1.8mm;display:flex;align-items:center;gap:2mm}
+.label{width:76mm;height:25mm;padding:1.5mm;display:flex;align-items:center;gap:2mm}
 .qrbox{line-height:0;flex-shrink:0}
-.qrbox svg{display:block;width:20mm;height:20mm}
-.info{flex:1;min-width:0;display:flex;flex-direction:column;gap:0.5mm;overflow:hidden}
-.header{font-size:9px;font-weight:800;color:#1A1918;letter-spacing:.03em;text-transform:uppercase;margin-bottom:0.3mm}
-.row{font-size:6.3px;color:#1A1918;line-height:1.3}
+.qrbox svg{display:block;width:19mm;height:19mm}
+.info{flex:1;min-width:0;display:flex;flex-direction:column;gap:0.3mm;overflow:hidden}
+.row{font-size:calc(11px * var(--s,1));font-weight:500;color:#000;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
 .row b{font-weight:700}
+.cod{font-size:calc(14px * var(--s,1));font-weight:800}
 @media print{@page{size:76mm 25mm;margin:0}}
 </style>
 </head>
@@ -57,12 +58,11 @@ body{font-family:'Jost',sans-serif;background:#fff}
 <div class="label">
   <div class="qrbox">${qrSvg}</div>
   <div class="info">
-    <div class="header">Magazzino Vernici</div>
-    <div class="row"><b>COD. MODAR:</b> ${esc(vernice.codiceInventario || "—")}</div>
-    <div class="row"><b>COD. COLORE:</b> ${esc(vernice.coloreCodice || "—")}</div>
-    <div class="row"><b>COD. TINTOMETRO:</b> ${esc(vernice.codiceTintometro || "—")} - Fornitore: ${esc(vernice.fornitore || "—")}</div>
+    <div class="row cod"><b>COD. MODAR:</b> ${esc(vernice.codiceInventario || "—")}</div>
+    <div class="row"><b>COLORE:</b> ${esc(vernice.coloreCodice || "—")}</div>
+    <div class="row"><b>TINT.:</b> ${esc(vernice.codiceTintometro || "—")} - <b>FORN.:</b> ${esc(vernice.fornitore || "—")}</div>
     <div class="row"><b>TIPO:</b> ${esc(vernice.tipologia || "—")}</div>
-    <div class="row"><b>RIF. CLIENTE:</b> ${esc(vernice.clienteRiferimento || "—")}</div>
+    <div class="row"><b>CLIENTE:</b> ${esc(vernice.clienteRiferimento || "—")}</div>
   </div>
 </div>
 </body>
@@ -76,6 +76,7 @@ body{font-family:'Jost',sans-serif;background:#fff}
       const browserPage = await browser.newPage();
       await browserPage.setContent(html, { waitUntil: "load" });
       await browserPage.evaluateHandle("document.fonts.ready");
+      await adattaEtichetta(browserPage);
       const pdfBuffer = await browserPage.pdf({
         width: "76mm",
         height: "25mm",
