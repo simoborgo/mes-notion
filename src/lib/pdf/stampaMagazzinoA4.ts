@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import puppeteer from "puppeteer";
-import type { Scheda } from "../types";
+import type { Scheda, SchedaVerniciatura, Vernice } from "../types";
 import type { CompletezzaSottoschede } from "../completezzaSottoschede";
 import { dataBreveIt } from "../completezzaSottoschede";
 
@@ -82,6 +82,19 @@ table.sotto.d3 .st{font-size:8px;padding:0 6px}
 .qr-rif{font-size:11px;color:#A4A4A6;margin-top:2px}
 .ft{display:flex;justify-content:space-between;align-items:center;padding:4mm 10mm 5mm;border-top:1px solid #E4E0DA}
 .ft span{font-size:10px;color:#A4A4A6;letter-spacing:.06em}
+.ciclo{color:#1A1918;padding:0 4mm}
+.ciclo+.ciclo{page-break-before:always}
+.ciclo-hd{border-bottom:2px solid #1A1918;padding-bottom:4mm;margin-bottom:5mm}
+.ciclo-hd .t{font-size:28px;font-weight:700;line-height:1.15;margin-top:1mm}
+.ciclo-hd .s{font-size:14px;margin-top:2mm}
+.ciclo-campi{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3mm 6mm;margin-bottom:6mm}
+.ciclo-campi .val{font-size:15px;font-weight:500}
+.fase{margin-bottom:5mm;page-break-inside:avoid}
+.fase-t{font-size:17px;font-weight:700;margin-bottom:1.5mm}
+.fase-n{font-size:12px;margin-bottom:1.5mm;white-space:pre-wrap}
+table.prod{width:100%;border-collapse:collapse;table-layout:fixed}
+table.prod th{font-size:9px;font-weight:600;letter-spacing:.2em;color:#A4A4A6;text-transform:uppercase;text-align:left;padding:0 2mm 1.5mm 0}
+table.prod td{font-size:13px;padding:2mm 2mm 2mm 0;border-top:1px solid #E4E0DA;vertical-align:top;line-height:1.3;overflow-wrap:anywhere}
 @media print{@page{size:A4;margin:12mm}body{padding:0}}
 `;
 
@@ -131,13 +144,63 @@ function qrBlocco(qrSvg: string, caption: string, rif: string, brandLogo?: strin
   </div>`;
 }
 
+// ── Ciclo di verniciatura ────────────────────────────────────────────────────────────────────
+// Pagina aggiuntiva del foglio produzione, una per Scheda di Verniciatura collegata. A differenza
+// delle .page non è a altezza fissa: un ciclo lungo prosegue sulla pagina successiva, mai tagliato.
+export interface CicloStampa {
+  verniciatura: SchedaVerniciatura;
+  vernici: Map<string, Vernice>;
+  odp: string[]; // ordini (scheda e/o sottoschede) a cui si applica
+}
+
+const RUOLO_LABEL: Record<string, string> = { vernice: "Vernice", catalizzatore: "Catalizzatore", diluente: "Diluente", indurente: "Indurente", additivo: "Additivo", altro: "Altro" };
+const STATO_VERN_LABEL: Record<string, string> = { bozza: "Bozza", in_revisione: "In revisione", approvato: "Approvato", rifiutato: "Rifiutato" };
+
+function buildCicloHtml({ verniciatura: v, vernici, odp }: CicloStampa): string {
+  const campo = (label: string, valore: string) =>
+    `<div><div class="lbl">${esc(label)}</div><div class="val">${esc(valore || "—")}</div></div>`;
+  const fasi = (v.fasi ?? []).map((f) => `<div class="fase">
+    <div class="fase-t">${esc(f.ordine)}. ${esc(f.nomeFase || "Fase senza nome")}</div>
+    ${f.note ? `<div class="fase-n">${esc(f.note)}</div>` : ""}
+    <table class="prod"><colgroup><col style="width:18%"><col style="width:42%"><col style="width:12%"><col style="width:12%"><col style="width:16%"></colgroup>
+    <thead><tr><th>Ruolo</th><th>Vernice / prodotto</th><th>Cod. Inv.</th><th>Qtà</th><th>Note</th></tr></thead>
+    <tbody>${f.prodotti.map((p) => {
+      const ver = vernici.get(p.verniceId);
+      const nome = [ver?.coloreCodice, ver?.descrizioneColore, ver?.tipologia].filter(Boolean).join(" · ");
+      return `<tr>
+        <td>${esc(RUOLO_LABEL[p.ruoloInFase] ?? p.ruoloInFase)}</td>
+        <td>${esc(nome || "—")}</td>
+        <td>${esc(ver?.codiceInventario || "—")}</td>
+        <td>${p.quantita != null ? esc(`${p.quantita} ${p.unita || ""}`) : "—"}</td>
+        <td>${esc(p.note)}</td>
+      </tr>`;
+    }).join("")}</tbody></table>
+  </div>`).join("");
+
+  return `<div class="ciclo">
+  <div class="ciclo-hd">
+    <div class="lbl">Ciclo di verniciatura · ${esc(odp.join(", "))}</div>
+    <div class="t">${esc(v.nome || "Scheda di Verniciatura")}</div>
+    <div class="s">${esc(v.codicePubblico || "—")} · v${esc(v.versione)} · ${esc(STATO_VERN_LABEL[v.stato] ?? v.stato)}</div>
+  </div>
+  <div class="ciclo-campi">
+    ${campo("Cod. Material List", v.codiceCampioneMaterialista || "")}
+    ${campo("Essenza", v.essenza || "")}
+    ${campo("Ignifuga", v.ignifuga === true ? "Sì" : v.ignifuga === false ? "No" : "")}
+  </div>
+  ${fasi || `<div class="fase-n">Nessuna fase inserita.</div>`}
+  ${v.note ? `<div class="lbl">Note</div><div class="fase-n">${esc(v.note)}</div>` : ""}
+</div>`;
+}
+
 // ── Foglio produzione ────────────────────────────────────────────────────────────────────────
 // Un foglio per scheda padre: dice alla produzione (falegnameria) se il set di componenti è tutto
 // in sede e, se no, cosa manca e da quale fornitore.
 export function buildFoglioProduzioneHtml(p: {
   scheda: Scheda; figlie: Scheda[]; completezza: CompletezzaSottoschede | null; qrSvg: string; clienteInfo: string; brandLogo?: string | null;
+  cicli?: CicloStampa[];
 }): string {
-  const { scheda, figlie, completezza, qrSvg, clienteInfo, brandLogo } = p;
+  const { scheda, figlie, completezza, qrSvg, clienteInfo, brandLogo, cicli = [] } = p;
   const mancanti = new Map((completezza?.mancanti ?? []).map((m) => [m.id, m]));
   const titolo = scheda.numeroScheda || scheda.odp || "—";
 
@@ -169,7 +232,7 @@ export function buildFoglioProduzioneHtml(p: {
 
   const pagina = `<div class="page">
   ${intestazione(badge.c, badge.t, "Stampato il", oggiRoma(),
-    `<div class="strip info"><span class="t">INFO PRODUZIONE</span><span class="s">Stato del materiale<br>sottoschede in sede e presso fornitori</span></div>`)}
+    `<div class="strip info"><span class="t">INFO PRODUZIONE</span><span class="s">${figlie.length ? "Stato del materiale<br>sottoschede in sede e presso fornitori" : "Dati dell'ordine<br>e ciclo di verniciatura"}</span></div>`)}
   <div class="code-section">
     <div class="lbl">Scheda / Commessa</div>
     <div class="code">${esc(titolo)}</div>
@@ -186,7 +249,7 @@ export function buildFoglioProduzioneHtml(p: {
   ${qrBlocco(qrSvg, "Apri Scheda", scheda.odp || titolo, brandLogo)}
   <div class="ft"><span>MES MODAR · FOGLIO PRODUZIONE</span><span>${esc(scheda.odp)}</span></div>
 </div>`;
-  return shell(`Foglio produzione ${titolo}`, [pagina]);
+  return shell(`Foglio produzione ${titolo}`, [pagina, ...cicli.map(buildCicloHtml)]);
 }
 
 // ── Etichetta bancale ────────────────────────────────────────────────────────────────────────

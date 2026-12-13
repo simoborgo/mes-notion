@@ -488,9 +488,9 @@ export default function DettaglioScheda({ scheda: s, figlie = [], onClose, onRil
               </svg>
               Etichetta QR
             </a>
-            {figlie.length > 0 && (
+            {(figlie.length > 0 || s.schedaVerniciaturaId) && (
               <a href={`/api/schede/${s.id}/foglio-produzione`} target="_blank" rel="noreferrer"
-                title="Foglio A4 per la produzione: sottoschede in sede e presso fornitore"
+                title="Foglio A4 per la produzione: sottoschede in sede e presso fornitore, ciclo di verniciatura"
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13.2px] font-medium transition-colors hover:bg-gray-100"
                 style={{ color: "var(--color-grey-mid)", border: "1px solid #d1d5db", background: "white" }}>
                 Foglio produzione

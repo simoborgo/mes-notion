@@ -6,10 +6,32 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { getPublicBaseUrl } from "@/lib/url";
 import { getLogoDataUriByCommessa } from "@/lib/brandRepository";
 import { calcolaCompletezza } from "@/lib/completezzaSottoschede";
-import { buildFoglioProduzioneHtml, htmlToPdfA4 } from "@/lib/pdf/stampaMagazzinoA4";
+import { getSchedaById as getSchedaVerniciatura } from "@/lib/schedeVerniciaturaRepository";
+import { getVerniceById } from "@/lib/verniciRepository";
+import { buildFoglioProduzioneHtml, htmlToPdfA4, type CicloStampa } from "@/lib/pdf/stampaMagazzinoA4";
+import type { Scheda, Vernice } from "@/lib/types";
 
 // Foglio A4 per la produzione: stato del set di sottoschede di un arredo (in sede / presso
-// fornitore). Stessa grafica dell'etichetta Ritiri e Consegne. Solo lettura.
+// fornitore), più il ciclo di verniciatura collegato. Stessa grafica dell'etichetta Ritiri e
+// Consegne. Solo lettura.
+
+// Una voce per ogni Scheda di Verniciatura collegata alla scheda o alle sue sottoschede.
+async function caricaCicli(schede: Scheda[]): Promise<CicloStampa[]> {
+  const odpPerCiclo = new Map<string, string[]>();
+  for (const s of schede) {
+    if (!s.schedaVerniciaturaId || s.statoProduzione === "Annullata") continue;
+    const odp = odpPerCiclo.get(s.schedaVerniciaturaId) ?? [];
+    odpPerCiclo.set(s.schedaVerniciaturaId, [...odp, s.numeroScheda || s.odp]);
+  }
+  return Promise.all([...odpPerCiclo].map(async ([id, odp]) => {
+    const verniciatura = await getSchedaVerniciatura(id);
+    const ids = [...new Set((verniciatura.fasi ?? []).flatMap((f) => f.prodotti.map((p) => p.verniceId)))];
+    const vernici = new Map<string, Vernice>();
+    await Promise.all(ids.map(async (vid) => { vernici.set(vid, await getVerniceById(vid)); }));
+    return { verniciatura, vernici, odp };
+  }));
+}
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await getSessionFromRequest(req);
@@ -18,6 +40,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const scheda = await getSchedaById(id);
     const figlie = await getSchedeFiglie(scheda.id);
+    const cicli = await caricaCicli([scheda, ...figlie]);
     const codice = await getOrCreateQrCodice(scheda.id);
     // Logo del brand della commessa: se manca (o la lettura fallisce) la stampa esce senza
     const brandLogo = scheda.commessaId ? await getLogoDataUriByCommessa(scheda.commessaId).catch(() => null) : null;
@@ -26,7 +49,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     });
 
     const html = buildFoglioProduzioneHtml({
-      scheda, figlie, completezza: calcolaCompletezza(figlie), qrSvg, clienteInfo: scheda.clienteInfo || "", brandLogo,
+      scheda, figlie, completezza: calcolaCompletezza(figlie), qrSvg, clienteInfo: scheda.clienteInfo || "", brandLogo, cicli,
     });
     const pdf = await htmlToPdfA4(html);
     return new NextResponse(new Uint8Array(pdf), {
